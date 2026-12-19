@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>Diablo Huma · Los tres soles</title
+  ><link rel="stylesheet" href="estilo.css" /><link
+    rel="icon"
+    href="huma.png"
+  />
+  <body>
+    <main id="mapa">
+      <div class="logo">
+        DIABLO <em>HUMA</em><small>✦　LOS TRES SOLES　✦</small>
+      </div>
+      <div id="stars"></div>
+      <div id="islas"><button></button><button></button><button></button></div>
+      <button id="prev" aria-label="Anterior">❮</button
+      ><button id="next" aria-label="Siguiente">❯</button>
+      <div id="pin"><span></span><b></b></div>
+      <div id="selection">
+        <h1></h1>
+        <div id="sub"></div>
+        <button class="gold" id="play">▶　JUGAR</button>
+        <div id="dots"></div>
+      </div>
+      <img id="hero" src="huma.png" alt="Diablo Huma" />
+      <button id="dance">♫　Bailes</button>
+      <button id="progress" title="Mis soles y habilidades"></button>
+    </main>
+    <section id="hud" hidden>
+      <button id="home">‹　Mapa</button>
+      <span hidden id="fps"></span>
+      <div id="score"></div>
+      <div id="mission"></div>
+      <div id="tips">
+        WASD　Mover　 •　 Espacio　Saltar ×2　 •　 J　Girar　 •　 K　Golpear　
+        •　 F　Confeti　 •　 B　Bailar　 •　 C　Cámara
+      </div>
+      <div id="touch">
+        <div id="pad"><i></i></div>
+        <div id="actions">
+          <button data-k="KeyB">♫</button><button data-k="KeyC">◉</button
+          ><button data-k="KeyF">✦</button><br /><button data-k="KeyK">
+            ✊</button
+          ><button data-k="KeyJ">↻</button><button data-k="Space">↑</button>
+        </div>
+      </div>
+    </section>
+    <nav>
+      <button id="sound" title="Sonido" aria-label="Sonido"></button
+      ><button id="help" title="Cómo jugar">?</button
+      ><button class="pink" id="support">♥　Apoyar</button>
+    </nav>
+    <dialog>
+      <button id="close" aria-label="Cerrar">×</button>
+      <article></article>
+    </dialog>
+    <script src="config.js"></script>
+    <script src="three.min.js"></script>
+    <script src="ui.js"></script>
+    <script src="modelo.js"></script>
+    <script src="relieve.js"></script><script src="huma.js"></script>
+    <script src="atlas.js"></script>
+    <script src="flora.js"></script>
+    <script src="paisajes.js"></script>
+    <script src="juego.js"></script>
+  </body>
+</html>
+

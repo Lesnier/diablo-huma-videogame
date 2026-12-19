@@ -1,0 +1,15 @@
+**/.env
+**/.env.*
+!.env.example
+privado/
+data/
+*.sqlite*
+*.db
+*.pem
+*.key
+*.log
+*.zip
+*.blend[0-9]*
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,266 @@
+const $ = (s) => document.querySelector(s),
+  dialog = $("dialog"),
+  mapa = $("#mapa"),
+  hud = $("#hud"),
+  names = ["Quilotoa", "Pailón del Diablo", "Cotopaxi"],
+  desc = ["Carrera de lanchas", "Ascenso entre cascadas", "Vuelo en ala delta"];
+let selected = 0,
+  audio,
+  muted = false,
+  stats = {},
+  save = { coins: 0, suns: [], best: 0 },
+  uid,
+  mode = "map";
+try {
+  save = JSON.parse(localStorage.huma || "null") || save;
+  uid = localStorage.humaId ||= Array.from(
+    crypto.getRandomValues(new Uint32Array(4)),
+  ).join("");
+} catch {}
+function persist() {
+  try {
+    localStorage.huma = JSON.stringify(save);
+  } catch {}
+}
+function tone(f = 520, d = 0.12, type = "sine") {
+  if (muted || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  let o = audio.createOscillator(),
+    g = audio.createGain(),
+    t = audio.currentTime;
+  o.type = type;
+  o.frequency.value = f;
+  g.gain.value = 0.075;
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(audio.destination);
+  o.start();
+  o.stop(t + d);
+}
+function sound() {
+  $("#sound").innerHTML =
+    '<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="2" stroke-linecap="round"><path fill="white" d="M3 9H7L12 5V19L7 15H3Z"/><path d="' +
+    (muted ? "M16 10l6 6m0-6-6 6" : "M16 9Q19 12 16 15M19 5Q25 12 19 19") +
+    '"/></svg>';
+}
+sound();
+$("#sound").onclick = () => {
+  muted = !muted;
+  sound();
+  tone();
+};
+function select(i) {
+  selected = (i + 3) % 3;
+  $("#pin span").textContent =
+    "MUNDO 0" + (selected + 1) + (save.suns.includes(selected) ? " ☀" : "");
+  $("h1").textContent = names[selected];
+  $("#sub").textContent = desc[selected];
+  $("#progress").textContent = "☀　" + save.suns.length + " / 3";
+  $("#dots").innerHTML = "";
+  document.querySelectorAll("#islas button").forEach((b, j) => {
+    let k = ((j + 3 - selected + 1) % 3) - 1;
+    b.style.cssText =
+      "--x:" +
+      k * (innerWidth < innerHeight ? 53 : 34) +
+      "vw;--s:" +
+      (k ? 0.62 : 1) +
+      ";--o:" +
+      (k ? 0.9 : 1) +
+      ";--pos:" +
+      [50, 100, 0][j] +
+      "%;z-index:auto";
+    b.className = k ? "side" : "";
+    b.setAttribute("aria-label", names[j]);
+    b.innerHTML =
+      "<i></i>" +
+      (k
+        ? "<span>" + names[j] + (save.suns.includes(j) ? " ☀" : "") + "</span>"
+        : "");
+    b.onclick = () => (k ? change(k) : start(selected));
+    $("#dots").innerHTML += '<i class="' + (k ? "" : "on") + '"></i>';
+  });
+}
+function change(k) {
+  tone(440 + k * 95);
+  select(selected + k);
+}
+select(0);
+window.addEventListener("resize", () => select(selected));
+$("#prev").onclick = () => change(-1);
+$("#next").onclick = () => change(1);
+$("#play").onclick = () => start(selected);
+for (let i = 0; i < 32; i++)
+  $("#stars").innerHTML +=
+    '<i style="top:' +
+    Math.random() * 90 +
+    "%;left:" +
+    Math.random() * 100 +
+    "%;animation-delay:-" +
+    Math.random() * 3 +
+    's">✦</i>';
+let swipe;
+mapa.onpointerdown = (e) => (swipe = e.clientX);
+mapa.onpointerup = (e) => {
+  if (Math.abs(swipe - e.clientX) > 60) change(Math.sign(swipe - e.clientX));
+};
+function modal(html) {
+  $("article").innerHTML = html;
+  dialog.showModal();
+  tone();
+}
+$("#close").onclick = () => dialog.close();
+$("#help").onclick = () =>
+  modal(
+    '<h2>¡Que vuelva la fiesta!</h2><button onclick="graficos()">Calidad gráfica y FPS</button> <a href="personaje.html" target="_blank" rel="noopener" style="color:inherit">Ver personaje en 3D</a><p>Con un zapateo mandaste tres soles a volar. Recupera uno en cada isla para desbloquear el baile final.</p><p>Corre con <b>WASD o las flechas</b>. Pulsa espacio dos veces para hacer una voltereta. Combínala con J para girar en el aire. Gira con J o golpea con K para romper cajas. Recoge la flor rosa y lanza confeti con F.</p><p>Arrastra para girar la cámara. C cambia la altura, B alterna bailes y R vuelve al último punto seguro. Escape abre esta guía.</p><p>En el celular usa la palanca y los botones ↑ salto (dos toques para voltereta), ↻ giro en suelo o aire, ✊ golpe, ✦ confeti, ♫ baile y ◉ cámara.</p><p>Toca el contador de soles en el mapa para elegir una habilidad. Cada 10 monedas subes de nivel y mejoras tu velocidad hasta el nivel 5. El avance se guarda en este navegador.</p><button class="gold" onclick="dialog.close()">¡Entendido!</button>',
+  );
+const query = new URLSearchParams(location.search);
+async function api(action, data = {}) {
+  if (location.protocol === "file:") return {};
+  let res = await fetch(campaña.api + "?a=" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw Error();
+  return res.json();
+}
+function track(action) {
+  api(action, {
+    uid,
+    world: selected,
+    source: query.get("utm_source"),
+    campaign: query.get("utm_campaign"),
+  })
+    .then((r) => (stats = r))
+    .catch(() => {});
+}
+track("visit");
+const usd = (n) => "$" + n.toLocaleString("en-US");
+function support() {
+  modal(
+    "<h2>Haz crecer la fiesta</h2><p>Ayuda a formar el equipo de arte, música y programación. Quienes aporten serán de los primeros en jugar.</p><strong>" +
+      (stats.live ? usd(stats.total) + " recaudados · " : "") +
+      "Meta " +
+      usd(campaña.meta) +
+      ' USD</strong><progress value="' +
+      (stats.total || 0) +
+      '" max="' +
+      campaña.meta +
+      '"></progress><form>' +
+      campaña.montos
+        .map(
+          (n) =>
+            '<button type="button" data-amount="' + n + '">$' + n + "</button>",
+        )
+        .join("") +
+      '<input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside></aside></form>',
+  );
+  let f = $("form"),
+    ready = stats.ready && campaña.contacto;
+  if (ready)
+    f.insertAdjacentHTML(
+      "beforeend",
+      '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre"><input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado"><label><input type="checkbox" required> Acepto guardar mi nombre y correo para gestionar mi aporte y recibir la invitación. Para solicitar cambios o eliminación, escribe a ' +
+        campaña.contacto +
+        '. Stripe procesa el pago.</label><button class="pink">' +
+        (stats.live ? "Aportar con Stripe" : "Probar Stripe · modo de prueba") +
+        "</button>",
+    );
+  else
+    $("aside").textContent =
+      "Vista previa de la campaña. Los pagos todavía no están habilitados.";
+  f.querySelectorAll("[data-amount]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        f.amount.value = b.dataset.amount;
+        f.querySelectorAll("button[type=button]").forEach((a) =>
+          a.classList.toggle("pink", a === b),
+        );
+        tone();
+      }),
+  );
+  f.amount.oninput = () =>
+    f
+      .querySelectorAll("[data-amount]")
+      .forEach((a) => a.classList.remove("pink"));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!ready) return;
+    let btn = f.lastChild;
+    btn.disabled = true;
+    try {
+      let r = await api("pay", Object.fromEntries(new FormData(f)));
+      if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
+      location.assign(r.url);
+    } catch {
+      $("aside").textContent = "No se pudo abrir Stripe. Intenta de nuevo.";
+      btn.disabled = false;
+    }
+  };
+}
+$("#support").onclick = support;
+if (query.has("pago"))
+  modal(
+    "<h2>" +
+      (query.get("pago") === "volver"
+        ? "Aporte cancelado"
+        : "¡Gracias por volver!") +
+      "</h2><p>Solo los pagos confirmados por Stripe se añaden a la campaña y a la lista de acceso anticipado.</p>",
+  );
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => $("#islas").classList.add("ready")),
+);
+
+$("#progress").onclick = () => {
+  let n = save.suns.length;
+  modal(
+    "<h2>Mis tres soles</h2><p>Nivel " +
+      (1 + Math.floor(save.coins / 10)) +
+      " · " +
+      save.coins +
+      " monedas</p>" +
+      names
+        .map(
+          (name, i) =>
+            "<p>" +
+            (save.suns.includes(i) ? "☀ Recuperado" : "○ Pendiente") +
+            " · " +
+            name +
+            "</p>",
+        )
+        .join("") +
+      "<h2>Mi habilidad</h2><p>" +
+      (n
+        ? "Equipa una habilidad para tu próxima aventura."
+        : "Recupera tu primer sol para equipar una habilidad.") +
+      "</p>" +
+      ["Salto alto", "Imán de monedas", "Giro largo"]
+        .map(
+          (label, i) =>
+            '<button data-skill="' +
+            i +
+            '" ' +
+            (n ? "" : "disabled") +
+            ' class="' +
+            (save.skill === i ? "pink" : "") +
+            '">' +
+            label +
+            "</button>",
+        )
+        .join("") +
+      "<p>" +
+      (n === 3
+        ? "♫ Baile del sol desbloqueado"
+        : "Recupera los tres para desbloquear el baile del sol.") +
+      "</p>",
+  );
+  document.querySelectorAll("[data-skill]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        save.skill = Number(b.dataset.skill);
+        persist();
+        dialog.close();
+        tone(780);
+      }),
+  );
+};
+

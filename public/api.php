@@ -1,0 +1,87 @@
+<?php
+declare(strict_types=1);
+ini_set('display_errors','0');
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+function reply(array $data=[],int $code=200):never{
+    http_response_code($code); echo json_encode($data); exit;
+}
+set_exception_handler(function(Throwable $e){error_log('Huma API '.get_class($e));reply([],500);});
+if($_SERVER['REQUEST_METHOD']!=='POST')reply([],405);
+if(!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'))reply([],415);
+$raw=file_get_contents('php://input',false,null,0,524289);
+if(strlen($raw)>524288)reply([],413);
+$d=json_decode($raw,true);
+if(!is_array($d))reply([],400);
+$a=$_GET['a']??'';
+// El servidor web solo publica public/ (o su contenido en la raíz de aaPanel).
+// En producción, el directorio privado es hermano de la raíz web.
+$private=basename(__DIR__)==='public'?dirname(__DIR__).'/privado':__DIR__.'-private';
+$envPath=getenv('HUMA_ENV_FILE')?:$private.'/.env';
+$settings=is_file($envPath)?parse_ini_file($envPath,false,INI_SCANNER_RAW):[];
+if($settings===false)reply([],503);
+$setting=static function(string $name,string $default='')use($settings):string{
+    $v=getenv($name);
+    return trim((string)($v===false?($settings[$name]??$default):$v));
+};
+$key=$setting('STRIPE_SECRET');
+$secret=$setting('STRIPE_WEBHOOK');
+$url=rtrim($setting('HUMA_URL'),'/');
+$live=str_starts_with($key,'sk_live_');
+$ready=($live?$setting('HUMA_LIVE')==='yes':str_starts_with($key,'sk_test_'))&&str_starts_with($secret,'whsec_')&&preg_match('~^https://[a-z0-9.-]+$~i',$url);
+$dir=$setting('HUMA_DATA',basename(__DIR__)==='public'?$private:dirname($envPath).'/data');
+umask(0077);
+if(!is_dir($dir)&&!mkdir($dir,0700,true)&&!is_dir($dir))reply([],503);
+$db=new PDO('sqlite:'.$dir.'/huma.sqlite');
+$db->exec('PRAGMA busy_timeout=4000;
+CREATE TABLE IF NOT EXISTS activity(day TEXT, action TEXT, world INTEGER, visitor TEXT, source TEXT, campaign TEXT);
+CREATE TABLE IF NOT EXISTS donors(session TEXT PRIMARY KEY, created INTEGER, name TEXT, email TEXT, cents INTEGER, live INTEGER);
+CREATE TABLE IF NOT EXISTS throttle(id TEXT PRIMARY KEY,n INTEGER,expires INTEGER);');
+if($a==='hook'){
+    if(!$ready)reply([],503);
+    $values=[];
+    foreach(explode(',',$_SERVER['HTTP_STRIPE_SIGNATURE']??'') as $kv){
+        $pair=explode('=',trim($kv),2);
+        if(count($pair)===2)$values[$pair[0]][]=$pair[1];
+    }
+    $t=$values['t'][0]??'0';
+    if(!ctype_digit($t)||abs(time()-(int)$t)>300)reply([],400);
+    $expected=hash_hmac('sha256',$t.'.'.$raw,$secret);
+    $ok=false;
+    foreach($values['v1']??[] as $sig)if(hash_equals($expected,$sig))$ok=true;
+    if(!$ok)reply([],400);
+    $s=$d['data']['object']??[];
+    if(in_array($d['type']??'',['checkout.session.completed','checkout.session.async_payment_succeeded'],true)
+        &&($s['metadata']['game']??'')==='huma-v1'&&($s['payment_status']??'')==='paid'
+        &&($s['currency']??'')==='usd'&&($s['livemode']??null)===$live&&$s['amount_total']>=100){
+        $db->prepare('INSERT OR IGNORE INTO donors VALUES(?,?,?,?,?,?)')->execute([
+          $s['id'],$s['created'],$s['metadata']['nombre'],$s['customer_details']['email'],$s['amount_total'],(int)$live]);
+    }
+    reply(['received'=>true]);
+}
+if(!in_array($a,['visit','play','win','retry','pay'],true))reply([],404);
+$minute=intdiv(time(),60);
+$id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.($a==='pay'?'p':'v'));
+$db->exec('DELETE FROM throttle WHERE expires < '.time());
+$db->prepare('INSERT INTO throttle VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1')->execute([$id,time()+90]);
+$q=$db->prepare('SELECT n FROM throttle WHERE id=?');$q->execute([$id]);
+if($q->fetchColumn()>($a==='pay'?10:240))reply([],429);
+if($a==='pay'){
+    if(!$ready)reply([],503);
+    $n=trim((string)($d['nombre']??''));$email=trim((string)($d['correo']??''));$amount=(string)($d['amount']??'');
+    if(!preg_match('/^\d{1,5}(\.\d{1,2})?$/D',$amount)||!filter_var($email,FILTER_VALIDATE_EMAIL)||$n===''||strlen($n)>180)reply([],422);
+    $cents=(int)round(100*(float)$amount);
+    if($cents<100||$cents>1000000)reply([],422);
+    $curl=curl_init('https://api.stripe.com/v1/checkout/sessions');
+    curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_USERPWD=>$key.':',
+        CURLOPT_POSTFIELDS=>http_build_query(['mode'=>'payment','customer_email'=>$email,'metadata'=>['game'=>'huma-v1','nombre'=>$n],
+        'success_url'=>$url.'/?pago=ok','cancel_url'=>$url.'/?pago=volver',
+        'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>'usd','unit_amount'=>$cents,'product_data'=>['name'=>'Diablo Huma · Aporte al desarrollo']]]]])]);
+    $result=json_decode((string)curl_exec($curl),true);
+    if(empty($result['url']))reply([],502);
+    reply(['url'=>$result['url']]);
+}
+$clean=fn($s)=>substr(preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$s),0,64);
+$uid=$clean($d['uid']??'');
+$db->prepare('INSERT INTO activity VALUES(?,?,?,?,?,?)')->execute([gmdate('Y-m-d'),$a,(int)($d['world']??0),$uid?hash('sha256',$uid):null,$clean($d['source']??''),$clean($d['campaign']??'')]);
+reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'total'=>$db->query('SELECT COALESCE(SUM(cents),0) FROM donors WHERE live=1')->fetchColumn()/100]);

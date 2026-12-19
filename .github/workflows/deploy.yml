@@ -1,0 +1,48 @@
+name: Demo Diablo Huma
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Comprobar PHP y JavaScript
+        run: |
+          php -l public/api.php
+          php -l informe.php
+          for js in public/*.js; do node --check "$js"; done
+          bash -n deploy/publicar.sh
+          test -s public/index.html
+          if find public \( -type l -o -name '.env*' -o -name '*.sqlite*' -o -name '*.pem' \) -print -quit | grep -q .; then
+            echo "::error::Hay archivos privados o enlaces en public"
+            exit 1
+          fi
+  publicar:
+    needs: verificar
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: diablo-huma-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Publicar en aaPanel por SSH
+        env:
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: bash deploy/publicar.sh

@@ -262,18 +262,9 @@ function track(action) {
     .catch(() => {});
 }
 track("visit");
-const usd = (n) => "$" + n.toLocaleString("en-US");
 function support() {
   modal(
-    "<h2>Haz crecer la fiesta</h2><p>Ayuda a formar el equipo de arte, música y programación. Quienes aporten serán de los primeros en jugar.</p><strong>" +
-      (stats.live ? usd(stats.total) + " recaudados · " : "") +
-      "Meta " +
-      usd(campaña.meta) +
-      ' USD</strong><progress value="' +
-      (stats.total || 0) +
-      '" max="' +
-      campaña.meta +
-      '"></progress><form>' +
+    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Te invitaremos a jugar entre los primeros.</p><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
         .map(
           (n) =>
@@ -295,7 +286,7 @@ function support() {
     );
   else
     $("aside").textContent =
-      "Vista previa de la campaña. Los pagos todavía no están habilitados.";
+      "Los pagos aún no están disponibles. Escríbenos a " + campaña.contacto + " si tienes alguna pregunta.";
   f.querySelectorAll("[data-amount]").forEach(
     (b) =>
       (b.onclick = () => {

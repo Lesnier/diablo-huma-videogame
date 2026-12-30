@@ -19,7 +19,7 @@ $a=$_GET['a']??'';
 $private=basename(__DIR__)==='public'?dirname(__DIR__).'/privado':__DIR__.'-private';
 $envPath=getenv('HUMA_ENV_FILE')?:$private.'/.env';
 $settings=is_file($envPath)?parse_ini_file($envPath,false,INI_SCANNER_RAW):[];
-if($settings===false)reply([],503);
+if($settings===false){error_log('Huma: configuración privada ilegible'); $settings=[];}
 $setting=static function(string $name,string $default='')use($settings):string{
     $v=getenv($name);
     return trim((string)($v===false?($settings[$name]??$default):$v));
@@ -84,4 +84,4 @@ if($a==='pay'){
 $clean=fn($s)=>substr(preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$s),0,64);
 $uid=$clean($d['uid']??'');
 $db->prepare('INSERT INTO activity VALUES(?,?,?,?,?,?)')->execute([gmdate('Y-m-d'),$a,(int)($d['world']??0),$uid?hash('sha256',$uid):null,$clean($d['source']??''),$clean($d['campaign']??'')]);
-reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'total'=>$db->query('SELECT COALESCE(SUM(cents),0) FROM donors WHERE live=1')->fetchColumn()/100]);
+reply(['ready'=>(bool)$ready,'live'=>$live&&$ready]);

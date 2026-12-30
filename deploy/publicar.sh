@@ -28,6 +28,20 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
 unset SSH_KNOWN_HOSTS
 transport="ssh -p $SSH_PORT -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/hosts -o ConnectTimeout=15"
 $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' && test -w '$private' && command -v rsync" || fail 'Revisa SSH, la clave de host, rsync y permisos de escritura en las dos carpetas de aaPanel.'
+# Diagnóstico limitado a permisos y extensiones. Nunca se imprime el contenido del .env.
+$transport "$target" "bash -s -- '$site' '$private'" <<'CHECK'
+site=$1
+private=$2
+for file in "$private" "$private/data" "$private/data/huma.sqlite" "$private/.env" "$site/.user.ini"; do
+  stat -c '%a %U:%G %n' "$file" || true
+done
+if grep -q '^open_basedir' "$site/.user.ini" 2>/dev/null; then
+  grep -qF "$private/" "$site/.user.ini" && echo 'PHP incluye directorio privado' || echo 'PHP restringido al sitio'
+  lsattr "$site/.user.ini"
+fi
+grep -oE 'enable-php-[0-9]+' /www/server/panel/vhost/nginx/huma.lesinnovations.tech.conf || true
+php -m | grep -Ei 'pdo|sqlite|curl' || true
+CHECK
 # No se borran archivos de aaPanel ni se sincronizan datos del VPS.
 rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \

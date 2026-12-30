@@ -344,8 +344,7 @@ input {
   border: 2px solid #ccd4e7;
   margin: 5px 0;
 }
-input:not([type="checkbox"]),
-progress {
+input:not([type="checkbox"]) {
   width: 100%;
 }
 label,
@@ -353,9 +352,6 @@ aside {
   font-size: 14px;
   display: block;
   margin: 8px 0;
-}
-progress {
-  accent-color: #e52861;
 }
 #home,
 #score {

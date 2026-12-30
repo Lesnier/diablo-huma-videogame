@@ -15,6 +15,7 @@ function certificate(array $row): string {
     $code = founderCode($row);
     $raw = preg_replace('/\s+/u',' ',trim($row['name']));
     $font = $pdf->getFontMetrics()->getFont('DejaVu Sans','bold');
+    $codeSize = min(19, 242*19/max(1,$pdf->getFontMetrics()->getTextWidth($code,$font,19)));
     $width = $pdf->getFontMetrics()->getTextWidth($raw,$font,32);
     $size = max(7,min(32, 32*450/max(1,$width)));
     $name = htmlspecialchars($raw,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -44,7 +45,7 @@ div,img {position:absolute}
 <div style="left:567pt;top:119pt;width:227pt;height:227pt;border-radius:50%;background:#f5ac34"></div>
 <img style="left:542pt;top:49pt;width:268pt" src="data:image/png;base64,{$hero}">
 <div style="left:544pt;top:440pt;width:268pt;text-align:center;color:#ffcc65;letter-spacing:2pt;font-size:10pt">CÓDIGO DE FUNDADOR</div>
-<div style="left:544pt;top:459pt;width:268pt;text-align:center;color:#fff8e8;font-size:18pt;font-weight:bold">{$code}</div>
+<div style="left:544pt;top:459pt;width:268pt;text-align:center;color:#fff8e8;font-size:{$codeSize}pt;font-weight:bold">{$code}</div>
 </body></html>
 HTML,'UTF-8');
     $pdf->render();

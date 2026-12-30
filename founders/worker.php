@@ -6,6 +6,28 @@ if (PHP_SAPI !== 'cli') exit;
 require __DIR__.'/vendor/autoload.php';
 require __DIR__.'/certificate.php';
 
+// Palabras sin tildes para poder dictar y teclear el código en cualquier teclado.
+function newFounderCode(bool $live, int $attempt): string {
+    $words = [
+        'LUNA','FLOR','NUBE','BRISA','CIMA','ROCA','SELVA','ISLA','GOTA','OLA',
+        'LLAMA','ALBA','NIEVE','PLUMA','ESTRELLA','LAGUNA','LUZ','CHISPA','CUMBRE','CASCADA',
+        'SOL','PUMA','JAGUAR','CONDOR','LAGO','RIO','VOLCAN','VIENTO','MONTE','BOSQUE',
+        'CIELO','ZORRO','COLIBRI','FUEGO','TRUENO','HALCON','DELFIN','RAYO','MAR','COMETA',
+    ];
+    $traits = [
+        'AZUL','VERDE','SOLAR','LUNAR','REAL','FELIZ','BRILLANTE','VALIENTE','LIBRE','SALVAJE',
+        'CELESTE','TURQUESA','CORAL','FUGAZ','AUDAZ','TENAZ','FUERTE','SUTIL','GIGANTE','RADIANTE',
+    ];
+    $word = random_int(0,count($words)-1);
+    $ending = $word < 20 ? 'A' : 'O';
+    foreach (['DORAD','ANDIN','ROJ','BLANC','ALT','MAGIC','SAGRAD','VIV','SEREN','ETERN'] as $stem) {
+        $traits[] = $stem.$ending;
+    }
+    // Solo ampliar el sufijo si se acumulan colisiones.
+    $digits = $attempt < 20 ? random_int(10,99) : random_int(100,9999);
+    return ($live ? '' : 'TEST-').$words[$word].'-'.$traits[random_int(0,count($traits)-1)].'-'.$digits;
+}
+
 // La correspondencia con el consecutivo existe exclusivamente en la base privada.
 function assignCodes(PDO $db): void {
     $db->beginTransaction();
@@ -17,17 +39,20 @@ function assignCodes(PDO $db): void {
             // Actualizar las descripciones anteriores sin reenviar ningún correo.
             $db->exec('UPDATE certificates SET described=0 WHERE intent IS NOT NULL');
         }
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        // Renovar solo las pruebas del formato anterior, sin reenviar el PDF.
+        $db->exec("UPDATE founders SET public_code=NULL WHERE live=0 AND public_code GLOB 'TEST-????-????'");
+        if ($db->query('SELECT changes()')->fetchColumn()) {
+            $db->exec('UPDATE certificates SET described=0 WHERE intent IS NOT NULL AND session IN
+                (SELECT d.session FROM donors d JOIN founders f USING(live,email) WHERE d.live=0 AND f.public_code IS NULL)');
+        }
         $put = $db->prepare('UPDATE OR IGNORE founders SET public_code=? WHERE live=? AND number=? AND public_code IS NULL');
         foreach ($db->query('SELECT live,number FROM founders WHERE public_code IS NULL')->fetchAll(PDO::FETCH_ASSOC) as $f) {
-            do {
-                $code = $f['live'] ? 'DH-' : 'TEST-';
-                for ($i=0; $i<8; $i++) {
-                    if ($i===4) $code.='-';
-                    $code.=$alphabet[random_int(0,31)];
-                }
+            for ($attempt=0; ; $attempt++) {
+                if ($attempt>=100) throw new RuntimeException('No se pudo reservar el código');
+                $code = newFounderCode((bool)$f['live'],$attempt);
                 $put->execute([$code,$f['live'],$f['number']]);
-            } while (!$put->rowCount());
+                if ($put->rowCount()) break;
+            }
         }
         $db->commit();
     } catch (Throwable $e) {
@@ -42,7 +67,7 @@ function describePayment(array $row, string $key): void {
     $ch = curl_init('https://api.stripe.com/v1/payment_intents/'.$row['intent']);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>15, CURLOPT_USERPWD=>$key.':',
-        CURLOPT_HTTPHEADER=>['Idempotency-Key: huma-code-v2-'.$row['session']],
+        CURLOPT_HTTPHEADER=>['Idempotency-Key: huma-code-v3-'.$row['session']],
         CURLOPT_POSTFIELDS=>http_build_query([
             'description'=>'DIABLO HUMA | Fundador '.$code.' | Aporte al desarrollo',
             'metadata'=>['founder'=>$code]

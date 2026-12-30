@@ -24,9 +24,11 @@ check($db->query('SELECT number FROM founders ORDER BY live,number')->fetchAll(P
 assignCodes($db);
 $codes=$db->query('SELECT public_code FROM founders ORDER BY live, number')->fetchAll(PDO::FETCH_COLUMN);
 check(count(array_unique($codes))===3);
-check((bool)preg_match('/^TEST-[A-Z2-9]{4}-[A-Z2-9]{4}$/',$codes[0]));
-check(str_starts_with($codes[1],'DH-'));
+check((bool)preg_match('/^TEST-[A-Z]+-[A-Z]+-[0-9]{2}$/',$codes[0]));
+check((bool)preg_match('/^[A-Z]+-[A-Z]+-[0-9]{2}$/',$codes[1]));
+$db->exec("UPDATE founders SET public_code='DH-K7MR-4XPQ' WHERE live=1 AND number=1");
 assignCodes($db);
+check($db->query('SELECT public_code FROM founders WHERE live=1 AND number=1')->fetchColumn()==='DH-K7MR-4XPQ');
 check(array_column(pendingCertificates($db,false,true),'public_code')===[$codes[0],$codes[0]]);
 $db->exec('UPDATE certificates SET described=1');
 check(count(pendingCertificates($db,false,false))===0);

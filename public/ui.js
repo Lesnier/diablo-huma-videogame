@@ -7,7 +7,6 @@ const $ = (s) => document.querySelector(s),
 let selected = 0,
   audio,
   muted = false,
-  stats = {},
   save = { coins: 0, suns: [], best: 0 },
   uid,
   mode = "map";
@@ -258,35 +257,24 @@ function track(action) {
     source: query.get("utm_source"),
     campaign: query.get("utm_campaign"),
   })
-    .then((r) => (stats = r))
     .catch(() => {});
 }
 track("visit");
-function support() {
+async function support() {
   modal(
-    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Te invitaremos a jugar entre los primeros.</p><p>Elige tu aporte en USD</p><form>" +
+    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
         .map(
           (n) =>
             '<button type="button" data-amount="' + n + '">$' + n + "</button>",
         )
         .join("") +
-      '<input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside></aside></form>',
+      '<input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside role="status">Consultando disponibilidad…</aside></form>',
   );
-  let f = $("form"),
-    ready = stats.ready && campaña.contacto;
-  if (ready)
-    f.insertAdjacentHTML(
-      "beforeend",
-      '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre"><input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado"><label><input type="checkbox" required> Acepto guardar mi nombre y correo para gestionar mi aporte y recibir la invitación. Para solicitar cambios o eliminación, escribe a ' +
-        campaña.contacto +
-        '. Stripe procesa el pago.</label><button class="pink">' +
-        (stats.live ? "Aportar con Stripe" : "Probar Stripe · modo de prueba") +
-        "</button>",
-    );
-  else
-    $("aside").textContent =
-      "Los pagos aún no están disponibles. Escríbenos a " + campaña.contacto + " si tienes alguna pregunta.";
+  const f = $("article form");
+  const community = $("#community");
+  const note = f.querySelector("aside");
+  let ready = false;
   f.querySelectorAll("[data-amount]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -311,10 +299,34 @@ function support() {
       if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
       location.assign(r.url);
     } catch {
-      $("aside").textContent = "No se pudo abrir Stripe. Intenta de nuevo.";
+      note.textContent = "No se pudo abrir Stripe. Intenta de nuevo.";
       btn.disabled = false;
     }
   };
+  const status = await api("status").catch(() => null);
+  if (!f.isConnected) return;
+  const count = status?.supporters;
+  if (Number.isSafeInteger(count) && count >= 0) {
+    community.hidden = false;
+    community.textContent = count === 0
+      ? "¡Sé la primera persona en apoyar el juego!"
+      : count === 1 ? "1 persona ya apoyó el juego"
+      : count.toLocaleString("es-EC") + " personas ya apoyaron el juego";
+  }
+  ready = Boolean(status?.ready && campaña.contacto);
+  if (!ready) {
+    note.textContent = "Los pagos aún no están disponibles. Escríbenos a " + campaña.contacto + ".";
+    return;
+  }
+  note.textContent = status.live ? "" : "Modo de prueba. No se cobrará dinero real.";
+  f.insertAdjacentHTML("beforeend",
+    '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre">' +
+    '<input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado">' +
+    '<label><input type="checkbox" required> Acepto que guarden mi nombre y correo para gestionar mi aporte y enviarme la invitación. Para modificar o eliminar mis datos, puedo escribir a <a></a>. Stripe procesa el pago.</label>' +
+    '<button type="submit" class="pink">' + (status.live ? "Aportar con Stripe" : "Probar Stripe") + "</button>");
+  const contact = f.querySelector("a");
+  contact.textContent = campaña.contacto;
+  contact.href = "mailto:" + campaña.contacto;
 }
 $("#support").onclick = support;
 if (query.has("pago"))

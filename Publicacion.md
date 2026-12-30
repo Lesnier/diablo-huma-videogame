@@ -15,7 +15,7 @@ Usa WASD o flechas para correr, espacio dos veces para el salto doble con volter
 
 1. Instala PHP 8.2 o posterior con PDO SQLite y cURL, certificado HTTPS y almacenamiento persistente. Extrae el ZIP en una carpeta privada. Configura como raíz web **solo public/**. Deja informe.php y la base de datos fuera del directorio público. El juego no requiere npm ni compilación.
 2. En aaPanel sigue [README.md](README.md). En el VPS se usa la carpeta hermana con sufijo -private y los datos en data/. En desarrollo local se usa privado/ junto a public/. HUMA_DATA es opcional.
-3. Edita public/config.js para cambiar meta en dólares, montos sugeridos y contacto público. No pongas claves en ese archivo. Revisa la información de la empresa, aviso de privacidad, condiciones de acceso anticipado, plazos, política de reembolso y datos de contacto antes de lanzar publicidad.
+3. Edita public/config.js para cambiar montos sugeridos y contacto público. No pongas claves en ese archivo. Revisa la información de la empresa, aviso de privacidad, condiciones de acceso anticipado, plazos, política de reembolso y datos de contacto antes de lanzar publicidad.
 4. Para probar el servidor en local ejecuta desde la carpeta extraída `php -S 127.0.0.1:8080 -t public` y abre http://127.0.0.1:8080. Para recibir webhooks usa un entorno HTTPS de pruebas.
 
 ## Stripe Checkout alojado · Cuenta de EE. UU.
@@ -34,7 +34,7 @@ Se crea una sesión por aporte desde PHP. No necesitas crear cinco enlaces de pa
 | HUMA_LIVE | no |
 | HUMA_DATA | Opcional. Ruta privada de datos |
 
-4. Configura contacto en config.js. Prueba un monto sugerido, uno personalizado y una cancelación. Confirma la entrega del evento en el panel de Stripe. Reenvía el mismo evento y verifica que se registra una vez. Comprueba el informe. Los registros de prueba se separan de la recaudación pública.
+4. Configura contacto en config.js. Prueba un monto sugerido, uno personalizado y una cancelación. Confirma la entrega del evento en el panel de Stripe. Reenvía el mismo evento y verifica que se registra una vez. Comprueba el informe. El contador público cuenta solo correos únicos de aportes confirmados de producción. Las cantidades quedan en el informe privado.
 5. Para publicar, crea el destino en producción, usa su nuevo secreto de firma, cambia a sk_live_… y configura HUMA_LIVE=yes. Si falta configurar los pagos, el formulario solo previsualiza los montos. El total es bruto y se actualiza al recargar el mapa o registrar actividad. Esta versión no concilia reembolsos, contracargos ni comisiones. Reconcílialos antes de comunicar cifras netas o enviar invitaciones.
 
 ## Medición y comunidad

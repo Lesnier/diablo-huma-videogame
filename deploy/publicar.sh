@@ -28,35 +28,6 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
 unset SSH_KNOWN_HOSTS
 transport="ssh -p $SSH_PORT -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/hosts -o ConnectTimeout=15"
 $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' && test -w '$private' && command -v rsync" || fail 'Revisa SSH, la clave de host, rsync y permisos de escritura en las dos carpetas de aaPanel.'
-# PHP-FPM debe poder leer la configuración privada y escribir las estadísticas.
-$transport "$target" "bash -s -- '$site' '$private'" <<'CHECK'
-set -eu
-ini="$1/.user.ini"
-private=$2
-[ -f "$ini" ] || exit 0
-[ ! -L "$ini" ] && [ ! -L "$private" ] || exit 1
-pattern='^[[:space:]]*open_basedir[[:space:]]*='
-grep -Eq "$pattern" "$ini" || exit 0
-grep -E "$pattern" "$ini" | grep -Fq "$private/" && exit 0
-# Solo modificar el formato simple de aaPanel. Conservar la lista de rutas existente.
-[ "$(grep -Ec "$pattern" "$ini")" = 1 ]
-grep -Eq "${pattern}[[:space:]]*/[a-zA-Z0-9./_:-]+$" "$ini"
-grep -E "$pattern" "$ini" | grep -Fq "$1/"
-umask 077
-backup=$(mktemp "$private/ini-before-huma.XXXXXX")
-cat "$ini" > "$backup"
-locked=$(lsattr -d "$ini" | cut -d' ' -f1)
-restore_lock() {
-  case "$locked" in *i*) chattr +i "$ini";; esac
-}
-trap restore_lock EXIT
-case "$locked" in *i*) chattr -i "$ini";; esac
-if ! sed -E "/$pattern/s|$|:$private/|" "$backup" > "$ini" || ! grep -Fq "$private/" "$ini"; then
-  cat "$backup" > "$ini"
-  exit 1
-fi
-echo 'PHP: acceso limitado al directorio privado de la demo añadido.'
-CHECK
 # No se borran archivos de aaPanel ni se sincronizan datos del VPS.
 rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
@@ -66,3 +37,7 @@ unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")
 [[ "$status" == 405 ]] || { echo "Revisa PHP-FPM y Nginx. Se esperaba HTTP 405 en GET api.php, llegÃ³ $status"; exit 1; }
+
+# Verificar SQLite y PHP con una consulta que no registra visitas ni inicia pagos.
+curl --fail --silent --show-error --max-time 20 -H 'Content-Type: application/json' \
+  -d '{}' "https://$SITE_DOMAIN/api.php?a=status" | grep -q '"supporters":' || fail 'Revisa open_basedir, PDO SQLite y la carpeta privada de datos.'

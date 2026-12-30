@@ -33,43 +33,25 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad y configuración única del entorno de prueba.
-$transport "$target" "cd '$private' && HUMA_RUN=$GITHUB_RUN_ID php -d display_errors=0 -d log_errors=0" <<'DIAG'
+# Diagnóstico de disponibilidad de la prueba de Checkout sin mostrar datos personales.
+$transport "$target" "cd '$private' && php -d display_errors=0 -d log_errors=0" <<'DIAG'
 <?php
-function stopTest($why){echo "StripeCheck $why\n";exit;}
-umask(0077);
-if(is_link('.env')||!is_file('.env'))stopTest('archivo');
-$old=file_get_contents('.env');
-$env=parse_ini_string($old,false,INI_SCANNER_RAW);
+$env=parse_ini_file('.env',false,INI_SCANNER_RAW);
 $key=trim($env['STRIPE_SECRET']??'');
-if(!str_starts_with($key,'sk_test_')||rtrim(trim($env['HUMA_URL']??''),'/')!=='https://huma.lesinnovations.tech')stopTest('entorno');
-if(str_starts_with(trim($env['STRIPE_WEBHOOK']??''),'whsec_'))stopTest('ya configurado');
-$pattern='/^[ \t]*STRIPE_WEBHOOK[ \t]*=[^\r\n]*/m';
-if(preg_match_all($pattern,$old)!==1)stopTest('formato');
-$dest='https://huma.lesinnovations.tech/api.php?a=hook';
-function callStripe($path,$post=null){
- global $key;
- $c=curl_init('https://api.stripe.com/v1/webhook_endpoints'.$path);
- curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_USERPWD=>$key.':']);
- if($post!==null)curl_setopt_array($c,[CURLOPT_POSTFIELDS=>http_build_query($post),CURLOPT_HTTPHEADER=>['Idempotency-Key: huma-sandbox-checkout-'.getenv('HUMA_RUN')]]);
- $data=json_decode((string)curl_exec($c),true);
- if(curl_getinfo($c,CURLINFO_RESPONSE_CODE)!==200||!is_array($data))stopTest('API '.curl_getinfo($c,CURLINFO_RESPONSE_CODE));
- return $data;
+if(!str_starts_with($key,'sk_test_'))exit;
+$db=new PDO('sqlite:'.($env['HUMA_DATA']??'data').'/huma.sqlite');
+$db->exec('PRAGMA query_only=ON');
+$q=$db->prepare("SELECT session FROM donors WHERE live=0 AND email=? AND cents=200 AND name='Prueba Diablo Huma'");
+$q->execute(['prueba-huma-my9jx8u2@example.com']);
+$ids=$q->fetchAll(PDO::FETCH_COLUMN);
+echo 'HumaCheck test_rows='.count($ids)."\n";
+foreach($ids as $id){
+ if(!str_starts_with($id,'cs_test_'))continue;
+ $c=curl_init('https://api.stripe.com/v1/checkout/sessions/'.rawurlencode($id));
+ curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>10,CURLOPT_USERPWD=>$key.':']);
+ $s=json_decode((string)curl_exec($c),true);
+ if($s['id']===$id&&$s['livemode']===false&&$s['payment_status']==='paid'&&$s['amount_total']===200&&$s['currency']==='usd')echo "HumaCheck Stripe paid USD 2 verified\n";
 }
-$list=callStripe('?limit=100');
-if($list['has_more'])stopTest('revisar lista');
-foreach($list['data'] as $ep)if(rtrim($ep['url'],'/')===$dest)stopTest('destino existente');
-$backup=tempnam(getcwd(),'env-pre-test-');
-if(file_put_contents($backup,$old)!==strlen($old))stopTest('backup');
-$tmp=tempnam(getcwd(),'env-new-');
-if(!chgrp($tmp,filegroup('.env'))||!chmod($tmp,0640))stopTest('permisos');
-if(file_get_contents('.env')!==$old)stopTest('cambio concurrente');
-$ep=callStripe('',['url'=>$dest,'description'=>'Diablo Huma - Checkout Sandbox','enabled_events'=>['checkout.session.completed','checkout.session.async_payment_succeeded']]);
-if($ep['livemode']!==false||$ep['url']!==$dest||!preg_match('/^whsec_[a-zA-Z0-9]+$/D',$ep['secret']??''))stopTest('revisar destino');
-$new=preg_replace($pattern,'STRIPE_WEBHOOK='.$ep['secret'],$old);
-if(file_put_contents($tmp,$new)!==strlen($new)||parse_ini_file($tmp,false,INI_SCANNER_RAW)['STRIPE_WEBHOOK']!==$ep['secret']||file_get_contents('.env')!==$old)stopTest('revisar guardado');
-if(!rename($tmp,'.env'))stopTest('archivo privado');
-stopTest('sandbox configurado');
 DIAG
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null

@@ -270,6 +270,7 @@ function start(i, party = false) {
     opacity: 0.31,
   });
   phase = "walk";
+  resetMotion();
   flip = land = vy = air = yaw = spin = punch = clock = race = count = 0;
   energy = 100;
   solar = showTime = showPan = lastDance = retrato = 0;
@@ -482,10 +483,21 @@ function say(s, d = 1.7) {
   notice = s;
   until = elapsed + d;
 }
+// Distancias en unidades del mundo, tiempos en segundos.
+const physics = {
+  gravity: 24, coyote: .11, buffer: .12, shortJumpSpeed: 8.8,
+  acceleration: 56, brake: 80, turn: 92, airControl: 38, airBrake: 24,
+};
+let vx = 0, vz = 0, offEdge = 0, bufferedJump = 0, jumpPointer = null;
+function resetMotion() {
+  vx = vz = offEdge = bufferedJump = 0;
+  jumpPointer = null;
+}
 function reset() {
   if (mode === "party") return;
   if (phase === "boat" || phase === "fly" || phase === "fall")
     return start(level);
+  resetMotion();
   pos.copy(checkpoint);
   flip = land = spin = vy = air = yaw = dance = 0;
   camY = pos.y;
@@ -562,6 +574,19 @@ function shootFlower() {
   player.effects.impact(muzzle,false);
   shotSound();
 }
+function launchJump() {
+  offEdge = bufferedJump = 0;
+  air++;
+  vy = save.skill === 0 ? 11.65 : 10.7;
+  sample(air - 1, .54, (air === 1 ? 1 : 1.13) + rand()*.09);
+  sweepFx(air === 1 ? 180 : 340, air === 1 ? 620 : 930,.26,.072);
+  if (air === 1) sample(3,.34,1.23);
+  land = 0;
+  if (air === 2) {
+    flip = 0.57;
+    burst(pos, 6);
+  }
+}
 function action(k) {
   if (dialog.open) return;
   if (mode === "map") {
@@ -591,17 +616,9 @@ function action(k) {
   }
   if (phase !== "walk" || mode === "party") return;
   dance = 0;
-  if (k === "Space" && air < 2) {
-    air++;
-    vy = save.skill === 0 ? 11.65 : 10.7;
-    sample(air - 1, .54, (air === 1 ? 1 : 1.13) + rand()*.09);
-    sweepFx(air === 1 ? 180 : 340, air === 1 ? 620 : 930,.26,.072);
-    if (air === 1) sample(3,.34,1.23);
-    land = 0;
-    if (air === 2) {
-      flip = 0.57;
-      burst(pos, 6);
-    }
+  if (k === "Space") {
+    if (air < 2) launchJump();
+    else bufferedJump = physics.buffer;
   }
   if (k === "KeyJ" && !spin) {
     spin = spinLength = save.skill === 2 ? 0.74 : 0.42;
@@ -632,6 +649,14 @@ addEventListener("blur", () => {
 for (let b of document.querySelectorAll("[data-k]"))
   b.onpointerdown = (e) => {
     e.preventDefault();
+    if (b.dataset.k === "Space") {
+      if (jumpPointer !== null) return;
+      jumpPointer = e.pointerId;
+      b.setPointerCapture(e.pointerId);
+      b.onlostpointercapture = event => {
+        if (event.pointerId === jumpPointer) jumpPointer = null;
+      };
+    }
     action(b.dataset.k);
   };
 const pad = $("#pad");
@@ -659,20 +684,34 @@ function floorAt(x, z) {
     )
     .at(-1);
 }
+function runSpeed() {
+  return 7 + min(4, Math.floor(save.coins / 10)) * .19;
+}
 function walk(dt, x, z) {
-  let mag = max(1, hypot(x, z)),
-    velocity = ((7 + min(4, Math.floor(save.coins / 10)) * 0.19) * dt) / mag;
-  let dx = x * cos(yaw) + z * sin(yaw),
-    dz = z * cos(yaw) - x * sin(yaw);
-  if (x || z) {
+  const speed = runSpeed() / max(1, hypot(x, z));
+  const dx = (x * cos(yaw) + z * sin(yaw)) * speed;
+  const dz = (z * cos(yaw) - x * sin(yaw)) * speed;
+  const moving = x || z;
+  if (moving) {
     heading = Math.atan2(dx, dz);
     dance = 0;
   }
-  pos.x += dx * velocity;
-  pos.z += dz * velocity;
-  let old = pos.y;
-  vy -= 24 * dt;
-  pos.y += vy * dt;
+  // Limitar el cambio del vector completo evita acelerar más en diagonal.
+  const reversing = vx * dx + vz * dz < 0;
+  const rate = air || offEdge
+    ? (moving ? physics.airControl : physics.airBrake)
+    : (!moving ? physics.brake : reversing ? physics.turn : physics.acceleration);
+  const gap = hypot(dx - vx, dz - vz);
+  const blend = gap ? min(1, rate * dt / gap) : 1;
+  vx += (dx - vx) * blend;
+  vz += (dz - vz) * blend;
+  pos.x += vx * dt;
+  pos.z += vz * dt;
+  const old = pos.y;
+  // Soltar recorta el ascenso una sola vez sin alterar la caída.
+  if (!keys.Space && jumpPointer === null) vy = min(vy, physics.shortJumpSpeed);
+  pos.y += (vy - physics.gravity * dt / 2) * dt;
+  vy -= physics.gravity * dt;
   let f = floorAt(pos.x, pos.z);
   if (f && old >= f.y - 0.05 && pos.y <= f.y && vy <= 0) {
     pos.y = f.y;
@@ -682,9 +721,14 @@ function walk(dt, x, z) {
       land = 0.205;
       flip = 0;
     }
-    air = vy = 0;
+    offEdge = air = vy = 0;
     if (f.type !== "bridge") checkpoint.set(f.x, f.y, f.z);
-  } else if (!air && vy < -2) air = 1;
+    if (bufferedJump > 0) launchJump();
+  } else if (!air) {
+    offEdge += dt;
+    if (offEdge >= physics.coyote) air = 1;
+  }
+  bufferedJump = max(0, bufferedJump - dt);
   if (pos.y < checkpoint.y - 6) reset();
   shadow.visible = !!f && f.y <= pos.y + 0.1;
   if (f) shadow.position.set(pos.x, f.y + 0.024, pos.z);
@@ -868,7 +912,8 @@ function update(dt) {
   sunLight.target.position.copy(pos);
   player.root.position.copy(pos);
   if (phase !== "walk") {
-    flip = land = air = 0;
+    resetMotion();
+    flip = land = air = vy = 0;
   }
   const delta = heading - player.root.rotation.y;
   player.root.rotation.y += dt
@@ -876,7 +921,7 @@ function update(dt) {
     : delta;
   player.pose(
     elapsed,
-    phase === "walk" ? min(1, hypot(x, z)) : 0,
+    phase === "walk" ? min(1, hypot(vx, vz) / runSpeed()) : 0,
     air,
     spin,
     punch,
@@ -890,7 +935,7 @@ function update(dt) {
     punchSide,
     phase === "boat",
     Math.atan2(sin(delta), cos(delta)),
-    1 + (min(4, Math.floor(save.coins / 10)) * 0.19) / 7,
+    runSpeed() / 7,
     air && vy < 0 ? pos.y - (floorAt(pos.x, pos.z)?.y ?? -Infinity) : Infinity,
   );
   if (dance !== lastDance) {

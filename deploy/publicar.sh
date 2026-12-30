@@ -33,6 +33,22 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
+# Diagnóstico de disponibilidad sin imprimir valores de configuración.
+$transport "$target" "cd '$private' && php -d display_errors=0 -d log_errors=0" <<'DIAG'
+<?php
+$f='.env';
+$env=@parse_ini_file($f,false,INI_SCANNER_RAW);
+if(is_file($f)) printf("env permissions %o group_www=%d\n",fileperms($f)&0777,filegroup($f)===filegroup('data'));
+foreach(['file'=>is_file($f),'parsed'=>is_array($env),'example_only'=>!is_file($f)&&is_file('.env.example'),
+'url'=>rtrim(trim($env['HUMA_URL']??''),'/')==='https://huma.lesinnovations.tech',
+'key'=>!empty($env['STRIPE_SECRET']),'test'=>str_starts_with(trim($env['STRIPE_SECRET']??''),'sk_test_'),
+'live'=>str_starts_with(trim($env['STRIPE_SECRET']??''),'sk_live_'),
+'webhook'=>str_starts_with(trim($env['STRIPE_WEBHOOK']??''),'whsec_'),
+'alternate_key'=>isset($env['STRIPE_SECRET_KEY']),'alternate_hook'=>isset($env['STRIPE_WEBHOOK_SECRET']),
+'bom'=>@file_get_contents($f,false,null,0,3)==="\xef\xbb\xbf"] as $label=>$check)echo "$label=".(int)$check." ";
+echo "\n";
+DIAG
+$transport "$target" "cd '$private' && if runuser -u www -- test -r .env; then echo env-readable; else echo env-unreadable; fi"
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

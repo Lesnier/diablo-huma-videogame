@@ -6,6 +6,12 @@ $env=is_file($envPath)?parse_ini_file($envPath,false,INI_SCANNER_RAW):[];
 $file=(getenv('HUMA_DATA')?:($env['HUMA_DATA']??($dev?__DIR__.'/privado':dirname($envPath).'/data'))).'/huma.sqlite';
 if(!is_file($file))exit("Sin actividad todavía.\n");
 $db=new PDO('sqlite:'.$file);
+if (($argv[1]??'')==='fundador') {
+    $q=$db->prepare('SELECT number,live FROM founders WHERE public_code=?');
+    $q->execute([strtoupper(trim($argv[2]??''))]);
+    echo json_encode($q->fetch(PDO::FETCH_ASSOC)?:null)."\n";
+    exit;
+}
 if(($argv[1]??'')==='invitaciones'){
     $q=$db->query('SELECT min(name) nombre, lower(email) correo, sum(cents)/100.0 usd FROM donors WHERE live=1 GROUP BY lower(email)');
     echo json_encode($q->fetchAll(PDO::FETCH_ASSOC),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)."\n";

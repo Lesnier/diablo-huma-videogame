@@ -52,7 +52,7 @@ Documentación de [Stripe](https://docs.stripe.com/keys-best-practices), [webhoo
 
 ## Certificados de fundador
 
-Al confirmar Stripe un aporte nuevo, la API asigna un número por correo normalizado y entorno. Cada sesión de Checkout genera una única solicitud. El número se conserva al volver a aportar. Los certificados llevan la fecha del evento de pago en Ecuador continental.
+Al confirmar Stripe un aporte nuevo, la API asigna un número por correo normalizado y entorno. Cada sesión de Checkout genera una única solicitud. El consecutivo es privado. Cada fundador recibe un código aleatorio estable. Para consultar la correspondencia usa php informe.php fundador seguido del código. Los certificados llevan la fecha del evento de pago en Ecuador continental.
 
 GitHub Actions instala en el VPS el proceso privado de correo. El servicio cron lo ejecuta cada minuto como www. Revisa los contadores con el informe privado. Un envío aceptado por SMTP todavía puede rebotar. Si el servidor falla después de aceptar un mensaje y antes de registrar el envío, el reintento podría repetirlo.
 

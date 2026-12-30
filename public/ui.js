@@ -262,7 +262,7 @@ function track(action) {
 track("visit");
 async function support() {
   modal(
-    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Con tu aporte recibirás por correo un certificado con tu número de fundador y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
+    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Con tu aporte recibirás por correo un certificado con tu código de fundador y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
         .map(
           (n) =>

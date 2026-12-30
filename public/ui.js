@@ -12,6 +12,35 @@ let selected = 0,
   uid,
   mode = "map";
 try {
+  muted = localStorage.humaMuted === "1";
+} catch {}
+
+// Un único bucle para el mapa, las aventuras y los bailes.
+const soundtrack = new Audio();
+soundtrack.preload = "none";
+soundtrack.loop = true;
+soundtrack.volume = 0.32;
+soundtrack.src = "salto-del-sol.mp3";
+let musicStarted = false;
+function syncMusic() {
+  if (muted || document.hidden || !musicStarted) {
+    soundtrack.pause();
+  } else if (soundtrack.paused) {
+    // El navegador puede pedir otra interacción al volver de segundo plano.
+    soundtrack.play().catch(() => {});
+  }
+}
+function beginMusic(event) {
+  if (event.repeat || event.target.closest?.("#sound")) return;
+  musicStarted = true;
+  syncMusic();
+}
+document.addEventListener("click", beginMusic, true);
+document.addEventListener("keydown", beginMusic, true);
+document.addEventListener("visibilitychange", syncMusic);
+window.addEventListener("pagehide", () => soundtrack.pause());
+window.addEventListener("pageshow", syncMusic);
+try {
   save = JSON.parse(localStorage.huma || "null") || save;
   uid = localStorage.humaId ||= Array.from(
     crypto.getRandomValues(new Uint32Array(4)),
@@ -37,6 +66,9 @@ function tone(f = 520, d = 0.12, type = "sine") {
   o.stop(t + d);
 }
 function sound() {
+  const label = muted ? "Activar música y efectos" : "Silenciar música y efectos";
+  $("#sound").title = label;
+  $("#sound").setAttribute("aria-label", label);
   $("#sound").innerHTML =
     '<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="2" stroke-linecap="round"><path fill="white" d="M3 9H7L12 5V19L7 15H3Z"/><path d="' +
     (muted ? "M16 10l6 6m0-6-6 6" : "M16 9Q19 12 16 15M19 5Q25 12 19 19") +
@@ -45,6 +77,11 @@ function sound() {
 sound();
 $("#sound").onclick = () => {
   muted = !muted;
+  try {
+    localStorage.humaMuted = muted ? "1" : "0";
+  } catch {}
+  musicStarted = true;
+  syncMusic();
   sound();
   tone();
 };

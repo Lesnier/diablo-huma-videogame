@@ -21,7 +21,7 @@ const scores = ["quilotoa", "pailon", "cotopaxi", "salto-del-sol"].map((name,i) 
   track.preload = i === 3 && !muted ? "auto" : "none";
   track.loop = true;
   track.volume = 0;
-  track.src = name + ".mp3";
+  track.src = name + ".mp3?v=andes1";
   return {track, gain: [0.30, 0.23, 0.21, 0.32][i]};
 });
 let needsGesture = false, scoreIndex = 3, fadeFrame;

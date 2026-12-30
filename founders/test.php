@@ -24,8 +24,11 @@ check($db->query('SELECT number FROM founders ORDER BY live,number')->fetchAll(P
 assignCodes($db);
 $codes=$db->query('SELECT public_code FROM founders ORDER BY live, number')->fetchAll(PDO::FETCH_COLUMN);
 check(count(array_unique($codes))===3);
-check((bool)preg_match('/^TEST-[A-Z]+-[A-Z]+-[0-9]{2}$/',$codes[0]));
-check((bool)preg_match('/^[A-Z]+-[A-Z]+-[0-9]{2}$/',$codes[1]));
+foreach ($codes as $code) check(preg_match('/^[A-Z0-9]{5}$/D',$code)===1);
+$db->exec("UPDATE founders SET public_code='TEST-LUNA-AZUL-47' WHERE live=0");
+assignCodes($db);
+$codes[0]=$db->query('SELECT public_code FROM founders WHERE live=0')->fetchColumn();
+check(preg_match('/^[A-Z0-9]{5}$/D',$codes[0])===1);
 $db->exec("UPDATE founders SET public_code='DH-K7MR-4XPQ' WHERE live=1 AND number=1");
 assignCodes($db);
 check($db->query('SELECT public_code FROM founders WHERE live=1 AND number=1')->fetchColumn()==='DH-K7MR-4XPQ');

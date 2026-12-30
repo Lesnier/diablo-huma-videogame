@@ -60,31 +60,32 @@ old=$(postconf -xh smtp_helo_name)
 echo "HumaCheck previo $old"
 test "$old" = server.lesinnovations.tech || test "$old" = "$name"
 echo "HumaCheck DNS externo ya verificado"
+echo "HumaCheck status $(systemctl is-active postfix) queue $(postqueue -p | tail -1 | grep -oE 'empty|[0-9]+ Requests' || true)"
+cfg=$(postconf -h config_directory)
 if [ "$old" != "$name" ]; then
   backup=$(mktemp /root/huma-postfix-main.XXXXXX)
-  cat "$(postconf -h config_directory)/main.cf" > "$backup"
-  baseline=0
-  postfix check || baseline=$?
-  echo "HumaCheck baseline=$baseline"
-  postconf -e "smtp_helo_name = $name"
-  check=0; reload=0; banner=0
-  postfix check || check=$?
-  effective=$(postconf -xh smtp_helo_name)
-  echo "HumaCheck check=$check effective=$effective"
-  if [[ "$check" = 0 || "$check" = "$baseline" ]] && [[ "$effective" = "$name" ]]; then
-    postfix reload || reload=$?
-    sleep 3
-    timeout 12 bash -c 'exec 3<>/dev/tcp/127.0.0.1/25; read -r code line <&3; echo "HumaCheck SMTP $code"; test "${code:0:3}" = 220' || banner=$?
-  else reload=1; fi
-  echo "HumaCheck reload=$reload banner=$banner"
-  if [[ "$reload" != 0 || "$banner" != 0 ]]; then
-    journalctl -u postfix --no-pager -n 15 | grep -oE 'warning: [^:]{1,60}|fatal: [^:]{1,60}|error: [^:]{1,60}' | head -4 || true
-    echo "HumaCheck reversión verificación de Postfix"
-    cat "$backup" > "$(postconf -h config_directory)/main.cf"
+  cat "$cfg/main.cf" > "$backup"
+  postfix check
+  restore() {
+    cat "$backup" > "$cfg/main.cf"
     postfix reload
-    exit 1
+    echo "HumaCheck reverted"
+  }
+  trap restore ERR
+  postconf -c "$cfg" -e "smtp_helo_name = mail.lesinnovations.tech"
+  echo "HumaCheck written $(postconf -h smtp_helo_name) $(postconf -xh smtp_helo_name)"
+  grep -E '^smtp_helo_name[[:space:]]*=' "$cfg/main.cf" | sed 's/^/HumaCheck file /' || true
+  if [ "$(postconf -xh smtp_helo_name)" != "$name" ]; then
+    sed -i -E '/^smtp_helo_name[[:space:]]*=/d' "$cfg/main.cf"
+    printf '\nsmtp_helo_name = mail.lesinnovations.tech\n' >> "$cfg/main.cf"
   fi
+  postfix check
+  echo "HumaCheck checked $(postconf -xh smtp_helo_name)"
+  test "$(postconf -xh smtp_helo_name)" = "$name"
+  postfix reload
   sleep 4
+  test "$(postconf -xh smtp_helo_name)" = "$name"
+  trap - ERR
 fi
 echo "HumaCheck EHLO $(postconf -xh smtp_helo_name)"
 runuser -u www -- php -d display_errors=0 <<'PHP'

@@ -54,8 +54,8 @@ if($a==='hook'){
     if(in_array($d['type']??'',['checkout.session.completed','checkout.session.async_payment_succeeded'],true)
         &&($s['metadata']['game']??'')==='huma-v1'&&($s['payment_status']??'')==='paid'
         &&($s['currency']??'')==='usd'&&($s['livemode']??null)===$live&&$s['amount_total']>=100){
-        $db->prepare('INSERT OR IGNORE INTO donors VALUES(?,?,?,?,?,?)')->execute([
-          $s['id'],$s['created'],$s['metadata']['nombre'],$s['customer_details']['email'],$s['amount_total'],(int)$live]);
+        require_once __DIR__.'/fundadores.php';
+        recordContribution($db,$s,(int)($d['created']??$s['created']));
     }
     reply(['received'=>true]);
 }
@@ -79,6 +79,7 @@ if($a==='pay'){
     $curl=curl_init('https://api.stripe.com/v1/checkout/sessions');
     curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_USERPWD=>$key.':',
         CURLOPT_POSTFIELDS=>http_build_query(['mode'=>'payment','customer_email'=>$email,'metadata'=>['game'=>'huma-v1','nombre'=>$n],
+        'payment_intent_data'=>['description'=>'DIABLO HUMA | Aporte al desarrollo','metadata'=>['game'=>'huma-v1']],
         'success_url'=>$url.'/?pago=ok','cancel_url'=>$url.'/?pago=volver',
         'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>'usd','unit_amount'=>$cents,'product_data'=>['name'=>'Diablo Huma · Aporte al desarrollo']]]]])]);
     $result=json_decode((string)curl_exec($curl),true);

@@ -28,21 +28,30 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
 unset SSH_KNOWN_HOSTS
 transport="ssh -p $SSH_PORT -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/hosts -o ConnectTimeout=15"
 $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' && test -w '$private' && command -v rsync" || fail 'Revisa SSH, la clave de host, rsync y permisos de escritura en las dos carpetas de aaPanel.'
+# Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
+rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
+rsync -rtz --perms --chmod=F640 -e "$transport" public/huma.png "$target:$private/founders/"
+$transport "$target" "bash -s -- '$private'" <<'INSTALL'
+set -eu
+cd "$1"
+php_bin=$(command -v php)
+chgrp -R www founders
+runuser -u www -- "$php_bin" -r '
+require "founders/vendor/autoload.php";
+$smtp = new PHPMailer\PHPMailer\SMTP();
+if ($smtp->connect("127.0.0.1",25,5) && $smtp->hello("huma.lesinnovations.tech")) {
+    echo "HumaCheck SMTP local disponible\n";
+    $smtp->quit();
+} else echo "HumaCheck comprobar SMTP externo\n";'
+runuser -u www -- "$php_bin" -d display_errors=0 founders/worker.php
+printf '* * * * * www %s -d display_errors=0 %s/founders/worker.php\n' "$php_bin" "$1" > /etc/cron.d/diablo-huma-founders
+chmod 644 /etc/cron.d/diablo-huma-founders
+INSTALL
 # No se borran archivos de aaPanel ni se sincronizan datos del VPS.
 rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad de certificados.
-$transport "$target" "cd '$private' && bash -s" <<'DIAG'
-command -v php
-command -v sendmail || true
-command -v runuser
-systemctl is-active cron || systemctl is-active crond || true
-php -r 'foreach(["mbstring","gd","dom","pdo_sqlite","openssl"] as $e)printf("HumaCheck %s=%d\n",$e,extension_loaded($e));$f=parse_ini_file(".env",false,INI_SCANNER_RAW);echo "HumaCheck SMTP ".(int)!empty($f["SMTP_PASSWORD"])."\n";'
-if timeout 8 openssl s_client -connect mail.lesinnovations.tech:587 -starttls smtp -servername mail.lesinnovations.tech -verify_hostname mail.lesinnovations.tech -verify_return_error </dev/null 2>/dev/null |grep -q 'Verify return code: 0';then echo 'HumaCheck STARTTLS ok';fi
-if timeout 8 openssl s_client -connect mail.lesinnovations.tech:465 -servername mail.lesinnovations.tech -verify_hostname mail.lesinnovations.tech -verify_return_error </dev/null 2>/dev/null |grep -q 'Verify return code: 0';then echo 'HumaCheck TLS465 ok';fi
-DIAG
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

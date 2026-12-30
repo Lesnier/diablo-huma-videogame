@@ -33,26 +33,6 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad de la prueba de Checkout sin mostrar datos personales.
-$transport "$target" "cd '$private' && php -d display_errors=0 -d log_errors=0" <<'DIAG'
-<?php
-$env=parse_ini_file('.env',false,INI_SCANNER_RAW);
-$key=trim($env['STRIPE_SECRET']??'');
-if(!str_starts_with($key,'sk_test_'))exit;
-$db=new PDO('sqlite:'.($env['HUMA_DATA']??'data').'/huma.sqlite');
-$db->exec('PRAGMA query_only=ON');
-$q=$db->prepare("SELECT session FROM donors WHERE live=0 AND email=? AND cents=200 AND name='Prueba Diablo Huma'");
-$q->execute(['prueba-huma-my9jx8u2@example.com']);
-$ids=$q->fetchAll(PDO::FETCH_COLUMN);
-echo 'HumaCheck test_rows='.count($ids)."\n";
-foreach($ids as $id){
- if(!str_starts_with($id,'cs_test_'))continue;
- $c=curl_init('https://api.stripe.com/v1/checkout/sessions/'.rawurlencode($id));
- curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>10,CURLOPT_USERPWD=>$key.':']);
- $s=json_decode((string)curl_exec($c),true);
- if($s['id']===$id&&$s['livemode']===false&&$s['payment_status']==='paid'&&$s['amount_total']===200&&$s['currency']==='usd')echo "HumaCheck Stripe paid USD 2 verified\n";
-}
-DIAG
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

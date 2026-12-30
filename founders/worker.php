@@ -79,12 +79,12 @@ function message(array $row, string $recipient, string $sender): PHPMailer {
     return $mail;
 }
 
-function pendingCertificates(PDO $db, bool $live, bool $send, ?string $onlySession = null): array {
+function pendingCertificates(PDO $db, bool $live, bool $send, ?string $onlySession = null, int $since = 0): array {
     $q = $db->prepare('SELECT c.*,d.name,d.email,d.live,f.public_code FROM certificates c
         JOIN donors d ON d.session=c.session JOIN founders f ON f.live=d.live AND f.email=d.email
-        WHERE d.live=? AND (c.described=0 OR (c.sent IS NULL AND CAST(? AS INTEGER)=1)) AND c.retry<=?
+        WHERE d.live=? AND (c.described=0 OR (c.sent IS NULL AND c.issued>=? AND CAST(? AS INTEGER)=1)) AND c.retry<=?
         AND (? IS NULL OR c.session=?) ORDER BY c.retry,c.issued LIMIT 10');
-    $q->execute([(int)$live,(int)$send,time(),$onlySession,$onlySession]);
+    $q->execute([(int)$live,$since,(int)$send,time(),$onlySession,$onlySession]);
     return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -98,7 +98,8 @@ function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): 
     $local = empty($cfg['SMTP_HOST']);
     $smtp = !empty($cfg['SMTP_HOST']) && !empty($cfg['SMTP_USER']) && !empty($cfg['SMTP_PASSWORD']) && filter_var($sender,FILTER_VALIDATE_EMAIL);
     $send = ($local || $smtp) && ($live || filter_var($cfg['HUMA_TEST_EMAIL']??'', FILTER_VALIDATE_EMAIL));
-    foreach (pendingCertificates($db,$live,$send,$onlySession) as $row) {
+    $since = $live ? 0 : (int)($cfg['HUMA_TEST_SINCE']??0);
+    foreach (pendingCertificates($db,$live,$send,$onlySession,$since) as $row) {
         $id = $row['session'];
         $failed = false;
         if (!$row['described']) {
@@ -111,7 +112,7 @@ function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): 
                 error_log('Huma: actualización de Stripe pendiente');
             }
         }
-        if ($send && !$row['sent']) {
+        if ($send && !$row['sent'] && $row['issued'] >= $since) {
             try {
                 $recipient = $live ? $row['email'] : $cfg['HUMA_TEST_EMAIL'];
                 $mail = message($row,$recipient,$sender);
@@ -131,6 +132,7 @@ function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): 
                 }
                 $mail->Timeout = 15;
                 $mail->send();
+                if (!$live) echo "HumaCheck certificado de prueba aceptado por SMTP\n";
                 $db->prepare('UPDATE certificates SET sent=? WHERE session=?')->execute([time(),$id]);
             } catch (Throwable $e) {
                 $failed = true;
@@ -149,6 +151,14 @@ umask(0077);
 $envFile = getenv('HUMA_ENV_FILE') ?: dirname(__DIR__).'/.env';
 $cfg = parse_ini_file($envFile,false,INI_SCANNER_RAW);
 if ($cfg===false) exit(1);
+$sandbox = dirname($envFile).'/.sandbox-mail';
+if (str_starts_with(trim($cfg['STRIPE_SECRET']??''),'sk_test_') && is_file($sandbox)) {
+    $routing = parse_ini_file($sandbox,false,INI_SCANNER_RAW);
+    if (!empty($routing['HUMA_TEST_EMAIL']) && preg_match('/^[0-9]{10}$/D',$routing['HUMA_TEST_SINCE']??'')) {
+        $cfg['HUMA_TEST_EMAIL'] = $routing['HUMA_TEST_EMAIL'];
+        $cfg['HUMA_TEST_SINCE'] = $routing['HUMA_TEST_SINCE'];
+    }
+}
 $dir = getenv('HUMA_DATA') ?: ($cfg['HUMA_DATA']??dirname($envFile).'/data');
 if (!is_file($dir.'/huma.sqlite')) exit;
 $lock = fopen($dir.'/certificates.lock','c');

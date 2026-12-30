@@ -31,6 +31,11 @@ $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' &
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
 rsync -rtz --perms --chmod=F640 -e "$transport" public/huma.png "$target:$private/founders/"
+if [[ -n "${HUMA_TEST_EMAIL:-}" ]]; then
+  [[ "$HUMA_TEST_EMAIL" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ && "$HUMA_TEST_SINCE" =~ ^[0-9]{10}$ ]] || fail 'Revisa el buzón y la fecha inicial de Sandbox.'
+fi
+printf 'HUMA_TEST_EMAIL=%s\nHUMA_TEST_SINCE=%s\n' "${HUMA_TEST_EMAIL:-}" "${HUMA_TEST_SINCE:-}" |
+  $transport "$target" "cd '$private' && umask 077 && cat > .sandbox-mail.tmp && chgrp www .sandbox-mail.tmp && chmod 640 .sandbox-mail.tmp && mv -f .sandbox-mail.tmp .sandbox-mail"
 $transport "$target" "bash -s -- '$private'" <<'INSTALL'
 set -eu
 cd "$1"
@@ -43,22 +48,6 @@ if ($smtp->connect("127.0.0.1",25,5) && $smtp->hello("huma.lesinnovations.tech")
     echo "HumaCheck SMTP local disponible\n";
     $smtp->quit();
 } else echo "HumaCheck comprobar SMTP externo\n";'
-runuser -u www -- "$php_bin" -d display_errors=0 <<'DIAG'
-<?php
-$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
-$key=trim($cfg['STRIPE_SECRET']??'');
-if(!str_starts_with($key,'sk_test_'))exit;
-echo 'HumaCheck sandbox destino '.(filter_var($cfg['HUMA_TEST_EMAIL']??'',FILTER_VALIDATE_EMAIL)?'activo':'inactivo').PHP_EOL;
-$db=new PDO('sqlite:'.($cfg['HUMA_DATA']??'data').'/huma.sqlite');
-$db->exec('PRAGMA query_only=ON');
-foreach($db->query("SELECT issued,described,sent,attempts,email LIKE '%@example.com' AS fixture FROM certificates JOIN donors USING(session) WHERE live=0 ORDER BY issued DESC LIMIT 6") as $r)
- printf("HumaCheck age_min=%d described=%d smtp=%d attempts=%d fixture=%d\n",(time()-$r['issued'])/60,$r['described'],!!$r['sent'],$r['attempts'],$r['fixture']);
-$c=curl_init('https://api.stripe.com/v1/webhook_endpoints?limit=100');
-curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>10,CURLOPT_USERPWD=>$key.':']);
-foreach(json_decode((string)curl_exec($c),true)['data']??[] as $ep)
- if($ep['url']==='https://huma.lesinnovations.tech/api.php?a=hook')echo 'HumaCheck webhook '.($ep['status']==='enabled' && in_array('checkout.session.completed',$ep['enabled_events'])?'ok':'revisar').PHP_EOL;
-DIAG
-echo "HumaCheck cron $(systemctl is-active cron || systemctl is-active crond) postfix $(postqueue -p | tail -1 | grep -oE 'Mail queue is empty|[0-9]+ Requests?')"
 runuser -u www -- "$php_bin" -d display_errors=0 founders/worker.php
 printf '* * * * * www %s -d display_errors=0 %s/founders/worker.php\n' "$php_bin" "$1" > /etc/cron.d/diablo-huma-founders
 chmod 644 /etc/cron.d/diablo-huma-founders

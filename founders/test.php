@@ -36,6 +36,10 @@ check(array_column(pendingCertificates($db,false,true),'public_code')===[$codes[
 $db->exec('UPDATE certificates SET described=1');
 check(count(pendingCertificates($db,false,false))===0);
 check(count(pendingCertificates($db,false,true))===2);
+$db->exec("UPDATE certificates SET issued=100 WHERE session='cs_test_1'");
+check(array_column(pendingCertificates($db,false,true,null,101),'session')===['cs_test_2']);
+check(count(pendingCertificates($db,false,true,null,100))===2);
+check(count(pendingCertificates($db,false,false,null,100))===0);
 check(count(pendingCertificates($db,true,true))===2);
 check(count(pendingCertificates($db,false,true,'cs_test_1'))===1);
 $db->exec("UPDATE certificates SET sent=1 WHERE session='cs_test_1'");

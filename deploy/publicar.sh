@@ -33,6 +33,16 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
+# Diagnóstico de disponibilidad de certificados.
+$transport "$target" "cd '$private' && bash -s" <<'DIAG'
+command -v php
+command -v sendmail || true
+command -v runuser
+systemctl is-active cron || systemctl is-active crond || true
+php -r 'foreach(["mbstring","gd","dom","pdo_sqlite","openssl"] as $e)printf("HumaCheck %s=%d\n",$e,extension_loaded($e));$f=parse_ini_file(".env",false,INI_SCANNER_RAW);echo "HumaCheck SMTP ".(int)!empty($f["SMTP_PASSWORD"])."\n";'
+if timeout 8 openssl s_client -connect mail.lesinnovations.tech:587 -starttls smtp -servername mail.lesinnovations.tech -verify_hostname mail.lesinnovations.tech -verify_return_error </dev/null 2>/dev/null |grep -q 'Verify return code: 0';then echo 'HumaCheck STARTTLS ok';fi
+if timeout 8 openssl s_client -connect mail.lesinnovations.tech:465 -servername mail.lesinnovations.tech -verify_hostname mail.lesinnovations.tech -verify_return_error </dev/null 2>/dev/null |grep -q 'Verify return code: 0';then echo 'HumaCheck TLS465 ok';fi
+DIAG
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

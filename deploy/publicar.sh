@@ -52,28 +52,12 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad de firma limitado al certificado de prueba.
-$transport "$target" "cd '$private' && bash -s" <<'MAILCHECK'
-mid=$(runuser -u www -- php -r '
-$db=new PDO("sqlite:data/huma.sqlite");
-$id=$db->query("SELECT session FROM certificates JOIN donors USING(session) WHERE live=0 AND email=\x27fundador-huma-1@example.com\x27 ORDER BY issued LIMIT 1")->fetchColumn();
-if($id)echo hash("sha256",$id)."@huma.lesinnovations.tech";')
-[ -n "$mid" ] || exit 1
-logs() {
-  if test -r /var/log/maillog; then tail -n 3000 /var/log/maillog;
-  elif test -r /var/log/mail.log; then tail -n 3000 /var/log/mail.log;
-  else journalctl --since '1 hour ago' --no-pager; fi
-}
-queue=$(logs | grep -F "message-id=<$mid>" | sed -nE 's/.*: ([A-Za-z0-9]+): message-id=.*/\1/p' | tail -1)
-if [[ -n "$queue" ]]; then
-  echo "HumaCheck Queue $(logs | grep -F "$queue" | grep -Eio 'DKIM-Signature field added|no signing table match|not authenticated|no signature data|DKIM_SIGNED|DKIM_TRACE|DKIM_ALLOW|DKIM_REJECT|status=[a-z]+|signing failed|signature added|opendkim|rspamd' | sort -u | xargs)"
-fi
-echo "HumaCheck signer $(systemctl is-active rspamd) $(systemctl is-active opendkim)"
-echo "HumaCheck hostname $(postconf -h myhostname) TLS $(postconf -h smtp_tls_security_level)"
-if postconf -h smtpd_milters | grep -q .; then echo 'HumaCheck milters enabled'; fi
-if command -v rspamadm >/dev/null; then
-  rspamadm configdump dkim_signing 2>/dev/null | grep -E '^\s*(sign_local|sign_authenticated|selector|use_domain|allow_username_mismatch) =' | sed 's/^/HumaCheck /'
-fi
+# Diagnóstico de disponibilidad del saludo saliente y selector del dominio.
+$transport "$target" 'bash -s' <<'MAILCHECK'
+echo "HumaCheck EHLO $(postconf -xh smtp_helo_name) relay-configured=$(postconf -h relayhost | grep -c .)"
+echo "HumaCheck overrides $(postconf -P | grep -c 'smtp_helo_name')"
+echo "HumaCheck dns $(getent ahostsv4 mail.lesinnovations.tech | head -1 | cut -d' ' -f1)"
+rspamadm configdump dkim_signing 2>/dev/null | awk '/lesinnovations[.]tech/ {domain=1} domain && /selector =/ {print "HumaCheck domain", $0; exit} domain && /}/ {domain=0}'
 MAILCHECK
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null

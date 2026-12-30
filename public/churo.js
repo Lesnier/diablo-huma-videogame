@@ -1,50 +1,31 @@
 // Clase 4. Un carnero de una sola malla, con el origen entre las pezuñas.
 function churoMesh() {
-  const vertices = [], colors = [];
-  function part(shape, color, x, y, z, w = 1, h = w, d = w, tilt = 0) {
-    shape.scale(w, h, d).rotateZ(tilt).translate(x, y, z);
-    const points = shape.attributes.position, ink = new T.Color(color);
-    const count = shape.index ? shape.index.count : points.count;
-    for (let i = 0; i < count; i++) {
-      const k = shape.index ? shape.index.getX(i) : i;
-      vertices.push(points.getX(k), points.getY(k), points.getZ(k));
-      colors.push(ink.r, ink.g, ink.b);
+  return enemyMesh((oval, mark, part) => {
+    const wool = 0xffedc6, cocoa = 0x663124;
+    oval(wool, 0, .64, 0, .65, .57, .61);
+    part(new T.CylinderGeometry(.65, .61, .15, 12), red, 0, .55, 0, 1, 1, .96);
+    oval(cocoa, 0, .78, .44, .45, .41, .36);
+    oval(0xe69860, 0, .62, .76, .25, .15, .12);
+    oval(wool, 0, 1.13, .41, .32, .18, .24);
+    oval(wool, 0, .76, -.56, .16);
+    for (const s of [-1, 1]) {
+      for (const z of [-.25, .25])
+        mark(dark, s*.29, .16, z, .21, .32, .22);
+      oval(white, s*.17, .89, .74, .115, .14, .065);
+      mark(dark, s*.15, .88, .805, .075, .13, .025);
+      mark(dark, s*.18, 1.01, .79, .31, .065, .05, s*.38);
+      mark(cocoa, s*.08, .65, .875, .044, .048, .02, -s*.4);
+      mark(yellow, s*.46, .55, .427, .094, .094, .07, pi/4);
+      // Una curva de cinco lados por cuerno, sin anillos individuales.
+      const path = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = i*.46, r = .34 - .015*i;
+        path.push(new V(s*(.32 + .025*i), .94 + r*sin(a), .35 + r*cos(a)));
+      }
+      part(new T.TubeGeometry(new T.CatmullRomCurve3(path), 14, .102, 5), 0xffb829, 0, 0, 0);
+      part(new T.OctahedronGeometry(.105), 0xffda69, ...path.at(-1).toArray());
     }
-    shape.dispose();
-  }
-  const oval = (...args) => part(new T.SphereGeometry(1, 7, 5), ...args);
-  const mark = (...args) => part(new T.BoxGeometry(), ...args);
-  const wool = 0xffedc6, cocoa = 0x663124;
-  oval(wool, 0, .64, 0, .65, .57, .61);
-  part(new T.CylinderGeometry(.65, .61, .15, 12), red, 0, .55, 0, 1, 1, .96);
-  oval(cocoa, 0, .78, .44, .45, .41, .36);
-  oval(0xe69860, 0, .62, .76, .25, .15, .12);
-  oval(wool, 0, 1.13, .41, .32, .18, .24);
-  oval(wool, 0, .76, -.56, .16);
-  for (const s of [-1, 1]) {
-    for (const z of [-.25, .25])
-      mark(dark, s*.29, .16, z, .21, .32, .22);
-    oval(white, s*.17, .89, .74, .115, .14, .065);
-    mark(dark, s*.15, .88, .805, .075, .13, .025);
-    mark(dark, s*.18, 1.01, .79, .31, .065, .05, s*.38);
-    mark(cocoa, s*.08, .65, .875, .044, .048, .02, -s*.4);
-    mark(yellow, s*.46, .55, .427, .094, .094, .07, pi/4);
-    // Una curva de cinco lados por cuerno, sin anillos individuales.
-    const path = [];
-    for (let i = 0; i <= 16; i++) {
-      const a = i*.46, r = .34 - .015*i;
-      path.push(new V(s*(.32 + .025*i), .94 + r*sin(a), .35 + r*cos(a)));
-    }
-    part(new T.TubeGeometry(new T.CatmullRomCurve3(path), 14, .102, 5), 0xffb829, 0, 0, 0);
-    part(new T.OctahedronGeometry(.105), 0xffda69, ...path.at(-1).toArray());
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mat = new T.MeshStandardMaterial({vertexColors:true, roughness:.8});
-  mat.userData.humaFX = true; // clean() libera el material al salir del nivel.
-  return new T.Mesh(geo, mat);
+  });
 }
 
 function createChuro(x, y, z) {
@@ -68,24 +49,7 @@ function createChuro(x, y, z) {
     time -= dt;
     const ax = pos.x - p.x, az = pos.z - p.z;
     const dist = hypot(ax, az), height = pos.y - y;
-    const shot = fx.find(a => a.shot && a.life > 0 &&
-      hypot(a.o.position.x-p.x, a.o.position.y-y-.7, a.o.position.z-p.z) < .92);
-    const stomp = dist < 1 && vy < 0 && height >= .83 && height < 1.36;
-    const hit = height > -.65 && height < 1.4 &&
-      ((spin && dist < 2.1) || (punch > .149 && punch <= .265 && dist < 1.9 &&
-        (dist < .87 || ax*sin(heading) + az*cos(heading) < -.14*dist)));
-    if (shot || stomp || hit) {
-      if (shot) {
-        shot.life = 0;
-        shot.o.visible = false;
-        shotSound(true);
-      }
-      if (stomp) vy = 8;
-      ram.visible = false;
-      burst(p);
-      tone(830, .15);
-      return;
-    }
+    if (defeatEnemy(ram, 1)) return;
     if (state === "patrol") {
       if (abs(p.x-x) >= 3.45) direction = Math.sign(x-p.x);
       p.x += direction * dt * 1.15;

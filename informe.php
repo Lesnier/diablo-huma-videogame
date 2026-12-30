@@ -20,3 +20,11 @@ foreach([
 echo $title."\n";
 foreach($db->query($sql) as $row)echo json_encode(array_filter($row,'is_string',ARRAY_FILTER_USE_KEY),JSON_UNESCAPED_UNICODE)."\n";
 }
+
+if ($db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='certificates'")->fetchColumn()) {
+    echo "Certificados por entorno\n";
+    $rows=$db->query('SELECT live,COUNT(DISTINCT number) fundadores,COUNT(*) certificados,
+        COUNT(sent) aceptados_smtp, SUM(sent IS NULL) sin_enviar, SUM(described=0) stripe_pendiente
+        FROM donors JOIN certificates USING(session) JOIN founders USING(live,email) GROUP BY live');
+    foreach($rows->fetchAll(PDO::FETCH_ASSOC) as $row) echo json_encode($row)."\n";
+}

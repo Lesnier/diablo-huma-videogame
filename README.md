@@ -49,3 +49,13 @@ La clave secreta es la de la cuenta de Stripe. El secreto whsec_ corresponde al 
 En el VPS la base de datos se conserva en `/www/wwwroot/huma.lesinnovations.tech-private/data/huma.sqlite`. Para ver estadísticas ejecuta `php /www/wwwroot/huma.lesinnovations.tech-private/informe.php` como usuario con acceso a la base. Mantén copias de seguridad de data/ y del .env por separado. Usa PHP CLI de la misma versión con PDO SQLite.
 
 Documentación de [Stripe](https://docs.stripe.com/keys-best-practices), [webhooks](https://docs.stripe.com/webhooks) y [secretos de Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+
+## Certificados de fundador
+
+Al confirmar Stripe un aporte nuevo, la API asigna un número por correo normalizado y entorno. Cada sesión de Checkout genera una única solicitud. El número se conserva al volver a aportar. Los certificados llevan la fecha del evento de pago en Ecuador continental.
+
+GitHub Actions instala en el VPS el proceso privado de correo. El servicio cron lo ejecuta cada minuto como www. Revisa los contadores con el informe privado. Un envío aceptado por SMTP todavía puede rebotar. Si el servidor falla después de aceptar un mensaje y antes de registrar el envío, el reintento podría repetirlo.
+
+Por defecto se usa el servicio de correo local del VPS con support@lesinnovations.tech. Para usar un proveedor externo define SMTP_HOST, SMTP_PORT (587 con STARTTLS o 465 con TLS), SMTP_USER, SMTP_PASSWORD y SMTP_FROM en el archivo privado del servidor. Mantén vacío HUMA_TEST_EMAIL para impedir envíos en Sandbox. Si se configura, todos los certificados de prueba pendientes van exclusivamente a ese buzón, incluidos los anteriores. Los pagos reales envían al correo confirmado por Checkout.
+
+Para probar localmente ejecuta `composer install --working-dir=founders` y `php founders/test.php`. Las pruebas usan SQLite en memoria y generan el correo sin enviarlo.

@@ -15,30 +15,102 @@ try {
   muted = localStorage.humaMuted === "1";
 } catch {}
 
-// Un único bucle para el mapa, las aventuras y los bailes.
-const soundtrack = new Audio();
-soundtrack.preload = "none";
-soundtrack.loop = true;
-soundtrack.volume = 0.32;
-soundtrack.src = "salto-del-sol.mp3";
-let musicStarted = false;
+// Una pista por mundo. Solo se descarga la que se va a escuchar.
+const scores = ["quilotoa", "pailon", "cotopaxi", "salto-del-sol"].map((name,i) => {
+  const track = new Audio();
+  track.preload = "none";
+  track.loop = true;
+  track.volume = 0;
+  track.src = name + ".mp3";
+  return {track, gain: [0.30, 0.23, 0.21, 0.32][i]};
+});
+let musicStarted = false, scoreIndex = 3, fadeFrame;
 function syncMusic() {
-  if (muted || document.hidden || !musicStarted) {
-    soundtrack.pause();
-  } else if (soundtrack.paused) {
-    // El navegador puede pedir otra interacción al volver de segundo plano.
-    soundtrack.play().catch(() => {});
+  clearTimeout(fadeFrame);
+  const current = scores[scoreIndex]?.track;
+  const enabled = musicStarted && !muted && !document.hidden;
+  if (!enabled) {
+    scores.forEach(({track}) => { track.pause(); track.volume = 0; });
+    return;
   }
+  if (current?.paused) current.play().catch(() => {});
+  const start = performance.now(), from = scores.map(({track}) => track.volume);
+  function fade(now) {
+    const t = Math.max(0, Math.min(1, (now - start) / 420));
+    scores.forEach(({track,gain},i) => {
+      track.volume = from[i] * (1-t) + (current === track ? gain*t : 0);
+      if (t === 1 && current !== track) track.pause();
+    });
+    if (t < 1) fadeFrame = setTimeout(() => fade(performance.now()), 25);
+  }
+  fade(start);
+}
+function setScore(i) {
+  if (scoreIndex === i) return;
+  scoreIndex = i;
+  syncMusic();
+}
+const clips = [], activeFx = new Set();
+function prepareFx() {
+  if (muted || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  if (audio.state === "suspended") audio.resume().catch(() => {});
+  if (!clips.length) {
+    clips.length = muestrasHuma.length;
+    muestrasHuma.forEach((data,i) => {
+      const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      audio.decodeAudioData(bytes.buffer).then(b => clips[i] = b).catch(() => {});
+    });
+  }
+}
+function sample(i, volume, rate = 1) {
+  if (muted || document.hidden || !clips[i]) return;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = clips[i];
+  src.playbackRate.value = rate;
+  g.gain.value = volume;
+  src.connect(g).connect(audio.destination);
+  activeFx.add(src);
+  src.onended = () => activeFx.delete(src);
+  src.start();
+}
+function footstep(side, surface, weight = 1) {
+  const wood = surface === "bridge";
+  sample(3 + side + (Math.random()<.5 ? 0 : 2), .4 * weight,
+    (wood ? 1.18 : .94) + Math.random()*.1);
+  sweepFx(wood ? 320 : 145, wood ? 155 : 68, .074, .065 * weight);
+}
+function sweepFx(from,to,duration,volume,delay=0) {
+  if (!audio || muted || document.hidden) return;
+  const src = audio.createOscillator(), g = audio.createGain();
+  const t = audio.currentTime + delay;
+  src.type = "triangle";
+  src.frequency.setValueAtTime(from,t);
+  src.frequency.exponentialRampToValueAtTime(to,t+duration);
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.linearRampToValueAtTime(volume,t+.006);
+  g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  src.connect(g).connect(audio.destination);
+  src.start(t);
+  src.stop(t+duration);
+}
+function shotSound(hit=false) {
+  sample(2,.72,hit ? .67 : 1.04+Math.random()*.12);
+  sweepFx(hit ? 180 : 330,52,.19,.21);
+  sweepFx(hit ? 1600 : 1140,hit ? 2250 : 250,.21,.086,.015);
+  sweepFx(1340,1930,.15,.04,.08);
 }
 function beginMusic(event) {
   if (event.repeat || event.target.closest?.("#sound")) return;
+  prepareFx();
+  if (musicStarted && !scores[scoreIndex]?.track.paused) return;
   musicStarted = true;
   syncMusic();
 }
 document.addEventListener("click", beginMusic, true);
 document.addEventListener("keydown", beginMusic, true);
 document.addEventListener("visibilitychange", syncMusic);
-window.addEventListener("pagehide", () => soundtrack.pause());
+window.addEventListener("pagehide", () => scores.forEach(({track}) => track.pause()));
 window.addEventListener("pageshow", syncMusic);
 try {
   save = JSON.parse(localStorage.huma || "null") || save;
@@ -77,6 +149,8 @@ function sound() {
 sound();
 $("#sound").onclick = () => {
   muted = !muted;
+  if (muted) activeFx.forEach(src => src.stop());
+  else prepareFx();
   try {
     localStorage.humaMuted = muted ? "1" : "0";
   } catch {}

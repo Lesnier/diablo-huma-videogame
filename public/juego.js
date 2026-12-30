@@ -250,6 +250,10 @@ function start(i, party = false) {
   fx = [];
   water = null;
   player = character(scene);
+  player.onStep = side => {
+    const f = floorAt(pos.x, pos.z);
+    if (f && abs(pos.y-f.y)<.04) footstep(side, f.type);
+  };
   punchSide = 0;
   queuedPunch = false;
   impactPause = 0;
@@ -301,11 +305,13 @@ function start(i, party = false) {
   });
   camY = pos.y;
   player.root.position.copy(pos);
+  setScore(party ? -1 : i);
   tone(660);
   update(0);
 }
 function homeMap() {
   mode = "map";
+  setScore(3);
   hud.hidden = true;
   mapa.hidden = false;
   dialog.close();
@@ -530,6 +536,32 @@ function startPunch() {
   queuedPunch = false;
   tone(158 + punchSide * 23, 0.15, "triangle");
 }
+// Geometrías compartidas por todos los disparos.
+const shotRing = new T.TorusGeometry(1,.065,6,28);
+shotRing.userData.keep = true;
+const shotInk = [0xff337a,0xffcd19,0x24eeff,0xfff9d9].map(
+  color => new T.MeshBasicMaterial({color})
+);
+function shootFlower() {
+  const muzzle = player.flower.getWorldPosition(new V());
+  const dir = new V(sin(heading),0,cos(heading));
+  const o = group(scene,...muzzle.toArray());
+  o.rotation.y = heading;
+  const core = put(o,new T.Mesh(sphere,shotInk[3]),0,0,0);
+  core.scale.set(.17,.17,.33);
+  for (let j=0; j<6; j++) {
+    const a = j*pi/3;
+    const petal = put(o,new T.Mesh(rock,shotInk[j%3]),.21*cos(a),.21*sin(a),-.07);
+    petal.scale.set(.095,.095,.19);
+  }
+  const halo = put(scene,new T.Mesh(shotRing,shotInk[1]),...muzzle.toArray());
+  halo.rotation.y = heading;
+  fx.push({o:halo, pulse:true, life:.16});
+  fx.push({o,shot:true,life:1,v:dir.multiplyScalar(24),trail:0,
+    target:pos.clone().add(new V(0,1.18,0))});
+  player.effects.impact(muzzle,false);
+  shotSound();
+}
 function action(k) {
   if (dialog.open) return;
   if (mode === "map") {
@@ -562,7 +594,9 @@ function action(k) {
   if (k === "Space" && air < 2) {
     air++;
     vy = save.skill === 0 ? 11.65 : 10.7;
-    tone(air === 1 ? 480 : 740, 0.24);
+    sample(air - 1, .54, (air === 1 ? 1 : 1.13) + rand()*.09);
+    sweepFx(air === 1 ? 180 : 340, air === 1 ? 620 : 930,.26,.072);
+    if (air === 1) sample(3,.34,1.23);
     land = 0;
     if (air === 2) {
       flip = 0.57;
@@ -579,14 +613,7 @@ function action(k) {
   }
   if (k === "KeyF") {
     if (!confetti) return say("Recoge la flor rosa ✦");
-    let o = ball(scene, pink, pos.x, pos.y + 1.25, pos.z, 0.23);
-    fx.push({
-      o,
-      v: new V(24 * sin(heading), 0, 24 * cos(heading)),
-      life: 1,
-      shot: true,
-    });
-    tone(880);
+    shootFlower();
   }
 }
 addEventListener("keydown", (e) => {
@@ -650,6 +677,8 @@ function walk(dt, x, z) {
   if (f && old >= f.y - 0.05 && pos.y <= f.y && vy <= 0) {
     pos.y = f.y;
     if (air) {
+      footstep(0, f.type, clamp(-vy / 7, .75, 1.6));
+      sample(4,.28,.8);
       land = 0.205;
       flip = 0;
     }
@@ -750,9 +779,26 @@ function update(dt) {
   }
   for (let a of fx) {
     a.life -= dt;
-    if (!a.shot) a.v.y -= dt * 17;
-    a.o.position.addScaledVector(a.v, dt);
-    a.o.rotation.x += dt * 8;
+    if (a.pulse) {
+      a.o.scale.setScalar(.16 + (.16-a.life)*4.7);
+    } else if (a.shot) {
+      // El proyectil converge desde la mano al eje de puntería del jugador.
+      a.target.addScaledVector(a.v,dt);
+      a.o.position.addScaledVector(a.v,dt).lerp(a.target,1-Math.exp(-dt*17));
+      a.o.rotation.z += dt*16;
+      a.trail -= dt;
+      if (a.trail <= 0) {
+        a.trail += .018;
+        const p = a.o.position;
+        const spark = put(scene,new T.Mesh(rock,shotInk[Math.floor(rand()*4)]),p.x,p.y,p.z);
+        fx.push({o:spark, spark:true, life:.19, v:new V(rand()*3-1.5,rand()*3,rand()*3-1.5)});
+      }
+    } else {
+      if (a.spark) a.o.scale.setScalar(max(0,a.life)*.72);
+      a.v.y -= dt * 17;
+      a.o.position.addScaledVector(a.v, dt);
+      a.o.rotation.x += dt * 8;
+    }
     if (a.life <= 0) scene.remove(a.o);
   }
   fx = fx.filter((a) => a.life > 0);
@@ -767,8 +813,13 @@ function update(dt) {
       p.y = y + sin(elapsed * 3 + p.x) * 0.14;
     }
     if (crate) {
-      let shot = fx.find((a) => a.shot && a.o.position.distanceTo(p) < 1.23);
-      if (shot) shot.life = 0;
+      let shot = fx.find((a) => a.shot && a.life > 0 && a.o.position.distanceTo(p) < 1.23);
+      if (shot) {
+        shot.life = 0;
+        shot.o.visible = false;
+        player.effects.impact(shot.o.position,true);
+        shotSound(true);
+      }
       else if (
         high > 1.58 ||
         !(
@@ -843,6 +894,7 @@ function update(dt) {
     air && vy < 0 ? pos.y - (floorAt(pos.x, pos.z)?.y ?? -Infinity) : Infinity,
   );
   if (dance !== lastDance) {
+    setScore(dance ? -1 : level);
     beatNo = -1;
     lastDance = dance;
     hud.classList.toggle("fiesta", !!dance);

@@ -1780,6 +1780,7 @@ const Huma = (() => {
       const force = sign * (drive - prep * 0.46);
       previousDrive = mix(previousDrive, force, blend(15));
       // El ciclo conserva la fase durante una parada. El apoyo depende de la velocidad real.
+      const supportBefore = cos(stride);
       stride +=
         dt *
         (7.4 + 9.25 * speed) *
@@ -1787,6 +1788,10 @@ const Huma = (() => {
         (1 - 0.78 * airMix) *
         smooth(speed / 0.28);
       stride %= TAU;
+      // El pie delantero termina de bajar cuando cos(legPhase) pasa a positivo.
+      if (supportBefore * cos(stride) <= 0 && run > .08 && !jump && !spin &&
+          !dance && !fly && !boat && !land && dt > 0)
+        r.onStep?.(cos(stride) > 0 ? 1 : 0);
       const locomotion =
         speed *
         (1 - airMix) *

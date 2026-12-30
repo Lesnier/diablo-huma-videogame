@@ -103,6 +103,39 @@ function sweepFx(from,to,duration,volume,delay=0) {
   src.start(t);
   src.stop(t+duration);
 }
+// Campanas cortas con un parcial metálico. El segundo ataque deja sonar la cola.
+function rewardSound(crate = false) {
+  if (muted || document.hidden || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  const now = audio.currentTime;
+  function bell(hz, delay, duration, volume) {
+    const t = now + delay;
+    for (const [ratio, gain, decay] of [[1,1,1],[2.01,.32,.53],[3.07,.13,.28]]) {
+      const src = audio.createOscillator(), g = audio.createGain();
+      const end = t + duration * decay;
+      src.frequency.value = hz * ratio;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(volume * gain, t + .005);
+      g.gain.exponentialRampToValueAtTime(.0001, end);
+      src.connect(g).connect(audio.destination);
+      activeFx.add(src);
+      src.onended = () => activeFx.delete(src);
+      src.start(t);
+      src.stop(end);
+    }
+  }
+  if (crate) {
+    // Dejar pasar el golpe de madera antes del «ta-tán».
+    bell(587.33, .105, .20, .105);
+    bell(783.99, .235, .84, .098);
+    bell(987.77, .235, .71, .062);
+    bell(1174.66, .25, .87, .052);
+    bell(1567.98, .39, .54, .028);
+  } else {
+    bell(1174.66, 0, .13, .081);
+    bell(1760, .052, .36, .075);
+  }
+}
 function shotSound(hit=false) {
   sample(2,.72,hit ? .67 : 1.04+Math.random()*.12);
   sweepFx(hit ? 180 : 330,52,.19,.21);

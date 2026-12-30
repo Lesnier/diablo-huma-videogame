@@ -372,6 +372,9 @@ const flags = Andes.textile,
   platform = Andes.shelf,
   landscape = Andes.init;
 function pickup(kind, x, y, z) {
+  items.push({o: pickupModel(kind, x, y, z), kind, y});
+}
+function pickupModel(kind, x, y, z) {
   let o = group(scene, x, y, z);
   if (kind === "box") {
     for (let s of [-1, 1]) {
@@ -427,7 +430,7 @@ function pickup(kind, x, y, z) {
       kind === "flower" ? 0xff5281 : 0xffbd23,
       kind === "sun" ? 4 : 1.98,
     );
-  items.push({ o, kind, y });
+  return o;
 }
 function base() {
   platform(0, 0, 0, 12, 10);
@@ -593,6 +596,31 @@ function createTrail() {
     mesh.count = spray = wind = 0;
   }
   return {groundHit, tick, clear};
+}
+// El premio se acredita al romper la caja. La animación nunca se recoge dos veces.
+function cratePrize(p, roll = rand()) {
+  const amount = roll < .55 ? 3 : roll < .85 ? 5 : 10;
+  const kind = amount === 3 ? "coin" : amount === 5 ? "flower" : "sun";
+  const o = pickupModel(kind, p.x, p.y, p.z);
+  o.scale.setScalar(.01);
+  fx.push({o, prize:kind, baseY:p.y, life:1.2});
+  if (kind === "flower") confetti = player.flower.visible = true;
+  const title = kind === "flower" ? "¡Flor de confeti!" : kind === "sun" ? "¡Sol de oro!" : "¡Tesoro!";
+  say(title + "  +" + amount + " monedas", 1.5);
+  rewardSound(true);
+  return amount;
+}
+function showPrize(a) {
+  const t = 1.2 - a.life, reduced = reducedMotion.matches;
+  const rise = reduced ? 1 : 1 - (1 - clamp(t/.42,0,1))**3;
+  const size = a.prize === "coin" ? 1.64 : a.prize === "flower" ? 1.24 : .59;
+  a.o.position.y = a.baseY + 2.05*rise + (reduced ? 0 : .16*sin(t*8));
+  a.o.quaternion.copy(cam.quaternion);
+  if (!reduced) a.o.rotateY(2*pi*rise);
+  a.o.scale.setScalar(size * rise * clamp(a.life/.22,0,1));
+  if (a.life <= 0) a.o.traverse(m => {
+    if (m.isMesh) m.geometry.dispose();
+  });
 }
 function smashCrate(p) {
   const strong = !reducedMotion.matches;
@@ -996,7 +1024,8 @@ function update(dt) {
   }
   for (let a of fx) {
     a.life -= dt;
-    if (a.shock) {
+    if (a.prize) showPrize(a);
+    else if (a.shock) {
       const t = clamp(1-a.life/.20,0,1);
       a.o.scale.setScalar(.32+1.64*(1-(1-t)**2));
       a.o.visible = a.life > .01;
@@ -1068,14 +1097,15 @@ function update(dt) {
     if (crate) smashCrate(p);
     else {
       burst(p,9);
-      tone(800,.19);
+      if (kind === "coin") rewardSound();
+      else tone(800,.19);
     }
     if (kind === "sun") return finish();
     if (kind === "flower") {
       confetti = player.flower.visible = true;
       say("¡Flor de confeti!  F / ✦");
     } else {
-      save.coins += crate ? 3 : 1;
+      save.coins += crate ? cratePrize(p) : 1;
       persist();
     }
   }

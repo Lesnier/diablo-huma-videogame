@@ -52,6 +52,19 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
+# Diagnóstico de disponibilidad del certificado de prueba sin revelar datos personales.
+$transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" <<'DIAG'
+<?php
+require 'founders/worker.php';
+$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
+if(!str_starts_with($cfg['STRIPE_SECRET']??'','sk_test_'))exit;
+$db=new PDO('sqlite:data/huma.sqlite');
+$row=$db->query("SELECT c.*,d.name,d.email,d.live,f.number FROM certificates c JOIN donors d USING(session) JOIN founders f ON d.email=f.email AND d.live=f.live WHERE d.live=0 AND d.email='fundador-huma-1@example.com' ORDER BY c.issued DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if(!$row){echo "HumaCheck registro ausente\n";exit;}
+echo "HumaCheck ".founderCode($row)." described=".$row['described']." sent=".(int)!!$row['sent']." retries=".$row['attempts']."\n";
+$pdf=certificate($row);
+echo "HumaCheck PDF ".strlen($pdf)." bytes\n";
+DIAG
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

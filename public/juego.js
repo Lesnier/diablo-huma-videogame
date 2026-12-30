@@ -192,6 +192,7 @@ function setup() {
 }
 function clean() {
   if (!scene) return;
+  trail = null;
   Andes.dispose();
   sunLight.shadow.dispose();
   shadow.material.dispose();
@@ -281,7 +282,10 @@ function start(i, party = false) {
   player = character(scene);
   player.onStep = side => {
     const f = floorAt(pos.x, pos.z);
-    if (f && abs(pos.y-f.y)<.04) footstep(side, f.type);
+    if (f && abs(pos.y-f.y)<.04) {
+      footstep(side, f.type);
+      trail.groundHit(f.type, side);
+    }
   };
   punchSide = 0;
   queuedPunch = false;
@@ -333,6 +337,7 @@ function start(i, party = false) {
       o.castShadow = true;
     }
   });
+  trail = createTrail();
   resetCamera();
   player.root.position.copy(pos);
   setScore(party ? -1 : i);
@@ -489,6 +494,97 @@ function volcano() {
     gate(sin(i * 1.27) * 4, 13 + sin(i * 0.72) * 2.5, -50 - i * 10, i);
   Andes.paramo();
 }
+// Un solo lote de fragmentos reutilizables para huellas, viento y agua.
+let trail;
+function createTrail() {
+  const capacity = Math.ceil(100 * calidad.densidad);
+  const material = new T.MeshBasicMaterial({transparent: true, opacity: .82, depthWrite: false});
+  material.userData.humaFX = true;
+  const mesh = new T.InstancedMesh(new T.OctahedronGeometry(1), material, capacity);
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.count = 0;
+  scene.add(mesh);
+  const pool = Array.from({length: capacity}, () => ({
+    p: new V(), v: new V(), color: new T.Color(), life: 0,
+  }));
+  const shape = new T.Object3D();
+  let next = 0, spray = 0, wind = 0;
+  function emit(kind, color, size, duration, x, y, z, dx, dy, dz) {
+    const a = pool[next];
+    next = (next + 1) % capacity;
+    a.kind = kind;
+    a.color.setHex(color);
+    a.size = size;
+    a.life = a.duration = duration;
+    a.p.set(x, y, z);
+    a.v.set(dx, dy, dz);
+    a.angle = rand() * 2 * pi;
+  }
+  function groundHit(surface, side, impact = 0) {
+    if (reducedMotion.matches || mode === "party" || dance) return;
+    const wood = surface === "bridge";
+    const snow = level === 2 && pos.y >= 4;
+    const offset = impact ? 0 : (side ? .21 : -.21);
+    const count = Math.ceil((impact ? 9 * impact : 3) * calidad.densidad);
+    for (let i = 0; i < count; i++) {
+      const angle = 2 * pi * (i + rand()) / count;
+      const speed = .45 + rand() * (impact ? 2 * impact : .8);
+      const color = wood ? 0xd9a476 : snow ? 0xe5faff :
+        level === 1 ? (i % 2 ? 0xaddb59 : 0x65b85e) : (i % 2 ? 0xefce97 : 0xffe7ba);
+      emit("dust", color, (.04 + rand() * .055) * (wood ? .55 : 1), .25 + rand() * .24,
+        pos.x + cos(heading) * offset, pos.y + .07, pos.z - sin(heading) * offset,
+        cos(angle) * speed - vx * .12, .8 + rand() * (1 + impact), sin(angle) * speed - vz * .12);
+    }
+  }
+  function tick(dt, t, forwardSpeed) {
+    if (reducedMotion.matches) return clear();
+    if (phase === "boat") {
+      const speed = clamp(forwardSpeed / 8, .5, 1.5);
+      spray += dt * 34 * speed * calidad.densidad;
+      while (spray >= 1) {
+        spray--;
+        for (const side of [-1, 1])
+          emit("spray", rand() < .5 ? 0xffffff : 0x91efff, .05 + rand() * .055, .45,
+            pos.x + side * .56, .04, pos.z + .38,
+            side * (1 + rand() * 2), 1 + rand() * 2 * speed, 1 + rand() * 2);
+      }
+    }
+    if (level && mode !== "party") {
+      const leaves = level === 1;
+      wind += dt * (leaves ? 5 : 14) * calidad.densidad;
+      while (wind >= 1) {
+        wind--;
+        emit(leaves ? "leaf" : "snow", leaves ? (rand() < .5 ? 0xbde963 : 0xffca56) : 0xe9faff,
+          leaves ? .12 : .042, 3.2, pos.x + rand() * 14 - 8, pos.y + 3 + rand() * 4,
+          pos.z - rand() * 14, leaves ? .7 : 2.2, -1.4 - rand(), .25);
+      }
+    }
+    let n = 0;
+    for (const a of pool) {
+      if (a.life <= 0 || (a.life -= dt) <= 0) continue;
+      const leaf = a.kind === "leaf";
+      if (leaf || a.kind === "snow") a.p.x += dt * sin(t * 3 + a.angle);
+      else a.v.y -= dt * (a.kind === "spray" ? 14 : 10);
+      a.p.addScaledVector(a.v, dt);
+      if (a.kind === "spray" && a.p.y < 0) { a.life = 0; continue; }
+      const size = a.size * min(1, a.life / a.duration * 2);
+      shape.position.copy(a.p);
+      shape.rotation.set(t * 4 + a.angle, a.angle + t * 2, leaf ? sin(t * 4 + a.angle) : a.angle);
+      shape.scale.set(size, size * (leaf ? .2 : .82), size * (leaf ? 1.7 : 1));
+      shape.updateMatrix();
+      mesh.setMatrixAt(n, shape.matrix);
+      mesh.setColorAt(n++, a.color);
+    }
+    mesh.count = n;
+    if (n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  }
+  function clear() {
+    if (mesh.count) for (const a of pool) a.life = 0;
+    mesh.count = spray = wind = 0;
+  }
+  return {groundHit, tick, clear};
+}
 function burst(v, n = 18) {
   for (let i = 0; i < n; i++) {
     let o = box(
@@ -529,6 +625,7 @@ function reset() {
   resetMotion();
   pos.copy(checkpoint);
   flip = land = spin = vy = air = yaw = dance = 0;
+  trail.clear();
   resetCamera();
   say("¡Otra vez!");
 }
@@ -745,7 +842,9 @@ function walk(dt, x, z) {
   if (f && old >= f.y - 0.05 && pos.y <= f.y && vy <= 0) {
     pos.y = f.y;
     if (air) {
-      footstep(0, f.type, clamp(-vy / 7, .75, 1.6));
+      const weight = clamp(-vy / 7, .75, 1.6);
+      footstep(0, f.type, weight);
+      trail.groundHit(f.type, 0, weight);
       sample(4,.28,.8);
       land = 0.205;
       flip = 0;
@@ -850,6 +949,7 @@ function update(dt) {
   // Ignorar teletransportes al subir al pato o desplegar el ala delta.
   const driving = dt > 0 && oldPhase === phase && (phase === "boat" || phase === "fly");
   trackSpeed(dt, driving ? (pos.x - oldX) / dt : vx, driving ? (pos.z - oldZ) / dt : vz);
+  trail.tick(dt, elapsed, driving ? (oldZ - pos.z) / dt : 0);
   for (let o of drops) {
     o.position.y -= dt * 19;
     if (o.position.y < -11) o.position.y = 30;

@@ -18,22 +18,34 @@ try {
 // Una pista por mundo. Solo se descarga la que se va a escuchar.
 const scores = ["quilotoa", "pailon", "cotopaxi", "salto-del-sol"].map((name,i) => {
   const track = new Audio();
-  track.preload = "none";
+  track.preload = i === 3 && !muted ? "auto" : "none";
   track.loop = true;
   track.volume = 0;
   track.src = name + ".mp3";
   return {track, gain: [0.30, 0.23, 0.21, 0.32][i]};
 });
-let musicStarted = false, scoreIndex = 3, fadeFrame;
+let needsGesture = false, scoreIndex = 3, fadeFrame;
 function syncMusic() {
   clearTimeout(fadeFrame);
   const current = scores[scoreIndex]?.track;
-  const enabled = musicStarted && !muted && !document.hidden;
+  const enabled = !muted && !document.hidden;
   if (!enabled) {
     scores.forEach(({track}) => { track.pause(); track.volume = 0; });
     return;
   }
-  if (current?.paused) current.play().catch(() => {});
+  if (current?.paused) {
+    current.play().then(() => {
+      if (current === scores[scoreIndex]?.track && needsGesture) {
+        needsGesture = false;
+        sound();
+      }
+    }).catch(error => {
+      if (error.name === "AbortError" || muted || current !== scores[scoreIndex]?.track) return;
+      if (error.name !== "NotAllowedError") console.warn("No se pudo reproducir la música", error);
+      needsGesture = true;
+      sound();
+    });
+  }
   const start = performance.now(), from = scores.map(({track}) => track.volume);
   function fade(now) {
     const t = Math.max(0, Math.min(1, (now - start) / 420));
@@ -103,10 +115,10 @@ function shotSound(hit=false) {
 function beginMusic(event) {
   if (event.repeat || event.target.closest?.("#sound")) return;
   prepareFx();
-  if (musicStarted && !scores[scoreIndex]?.track.paused) return;
-  musicStarted = true;
+  if (!scores[scoreIndex]?.track.paused) return;
   syncMusic();
 }
+document.addEventListener("pointerdown", beginMusic, true);
 document.addEventListener("click", beginMusic, true);
 document.addEventListener("keydown", beginMusic, true);
 document.addEventListener("visibilitychange", syncMusic);
@@ -138,23 +150,28 @@ function tone(f = 520, d = 0.12, type = "sine") {
   o.stop(t + d);
 }
 function sound() {
-  const label = muted ? "Activar música y efectos" : "Silenciar música y efectos";
+  const label = muted || needsGesture ? "Activar música y efectos" : "Silenciar música y efectos";
   $("#sound").title = label;
   $("#sound").setAttribute("aria-label", label);
+  if (needsGesture && !muted) {
+    $("#sound").textContent = "♫ Activar sonido";
+    return;
+  }
   $("#sound").innerHTML =
     '<svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="2" stroke-linecap="round"><path fill="white" d="M3 9H7L12 5V19L7 15H3Z"/><path d="' +
     (muted ? "M16 10l6 6m0-6-6 6" : "M16 9Q19 12 16 15M19 5Q25 12 19 19") +
     '"/></svg>';
 }
 sound();
+syncMusic();
 $("#sound").onclick = () => {
-  muted = !muted;
+  muted = !muted && !needsGesture;
+  needsGesture = false;
   if (muted) activeFx.forEach(src => src.stop());
   else prepareFx();
   try {
     localStorage.humaMuted = muted ? "1" : "0";
   } catch {}
-  musicStarted = true;
   syncMusic();
   sound();
   tone();

@@ -36,6 +36,15 @@ function message(array $row, string $recipient, string $sender): PHPMailer {
     return $mail;
 }
 
+function pendingCertificates(PDO $db, bool $live, bool $send, ?string $onlySession = null): array {
+    $q = $db->prepare('SELECT c.*,d.name,d.email,d.live,f.number FROM certificates c
+        JOIN donors d ON d.session=c.session JOIN founders f ON f.live=d.live AND f.email=d.email
+        WHERE d.live=? AND (c.described=0 OR (c.sent IS NULL AND CAST(? AS INTEGER)=1)) AND c.retry<=?
+        AND (? IS NULL OR c.session=?) ORDER BY c.retry,c.issued LIMIT 10');
+    $q->execute([(int)$live,(int)$send,time(),$onlySession,$onlySession]);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): void {
     $key = trim($cfg['STRIPE_SECRET']??'');
     $live = str_starts_with($key,'sk_live_') && ($cfg['HUMA_LIVE']??'')==='yes';
@@ -45,14 +54,8 @@ function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): 
     $local = empty($cfg['SMTP_HOST']);
     $smtp = !empty($cfg['SMTP_HOST']) && !empty($cfg['SMTP_USER']) && !empty($cfg['SMTP_PASSWORD']) && filter_var($sender,FILTER_VALIDATE_EMAIL);
     $send = ($local || $smtp) && ($live || filter_var($cfg['HUMA_TEST_EMAIL']??'', FILTER_VALIDATE_EMAIL));
-    $q = $db->prepare('SELECT c.*,d.name,d.email,d.live,f.number FROM certificates c
-        JOIN donors d ON d.session=c.session JOIN founders f ON f.live=d.live AND f.email=d.email
-        WHERE d.live=? AND (c.described=0 OR (c.sent IS NULL AND ?=1)) AND c.retry<=?
-        ORDER BY c.retry,c.issued LIMIT 10');
-    $q->execute([(int)$live,(int)$send,time()]);
-    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    foreach (pendingCertificates($db,$live,$send,$onlySession) as $row) {
         $id = $row['session'];
-        if ($onlySession !== null && $id !== $onlySession) continue;
         $failed = false;
         if (!$row['described']) {
             try {
@@ -86,7 +89,7 @@ function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): 
                 $db->prepare('UPDATE certificates SET sent=? WHERE session=?')->execute([time(),$id]);
             } catch (Throwable $e) {
                 $failed = true;
-                error_log('Huma: envío de certificado pendiente');
+                error_log('HumaCheck correo pendiente '.get_class($e).' código '.(int)$e->getCode());
             }
         }
         if ($failed) {

@@ -123,6 +123,35 @@ let sunLight,
   beatNo = 0;
 const clamp = (n, a, b) => max(a, min(n, b)),
   rand = Math.random;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const tracking = { speed: 0, x: 0, z: 0 };
+function baseFov() {
+  return cam.aspect < 0.8 ? 79 : 60;
+}
+function resetCamera() {
+  camY = pos.y;
+  tracking.speed = tracking.x = tracking.z = 0;
+  cam.fov = baseFov();
+  cam.updateProjectionMatrix();
+}
+// La velocidad abre el encuadre. La dirección adelanta la mirada sin girar los controles.
+function trackSpeed(dt, dx, dz) {
+  const vertical = cam.aspect < .8;
+  const active = !dance && !reducedMotion.matches;
+  const speed = active ? hypot(dx, dz) : 0;
+  const amount = clamp((speed - 1) / 6, 0, 1.35);
+  const response = 1 - Math.exp(-dt * (amount > tracking.speed ? 5 : 3.8));
+  tracking.speed += (amount - tracking.speed) * response;
+  const lead = active ? (vertical ? .085 : .14) / max(1, speed / 9) : 0;
+  const follow = 1 - Math.exp(-dt * 6);
+  tracking.x += (dx * lead - tracking.x) * follow;
+  tracking.z += (dz * lead - tracking.z) * follow;
+  const fov = baseFov() + (vertical ? 3 : 5) * (tracking.speed < .001 ? 0 : tracking.speed);
+  if (abs(cam.fov - fov) > .005 || (tracking.speed < .001 && cam.fov !== baseFov())) {
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+  }
+}
 function resize() {
   if (!renderer) return;
   renderer.setPixelRatio(
@@ -135,7 +164,7 @@ function resize() {
   );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
-  cam.fov = cam.aspect < 0.8 ? 79 : 60;
+  cam.fov = baseFov();
   cam.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
@@ -304,7 +333,7 @@ function start(i, party = false) {
       o.castShadow = true;
     }
   });
-  camY = pos.y;
+  resetCamera();
   player.root.position.copy(pos);
   setScore(party ? -1 : i);
   tone(660);
@@ -500,7 +529,7 @@ function reset() {
   resetMotion();
   pos.copy(checkpoint);
   flip = land = spin = vy = air = yaw = dance = 0;
-  camY = pos.y;
+  resetCamera();
   say("¡Otra vez!");
 }
 function finish(won = true) {
@@ -802,6 +831,7 @@ function update(dt) {
     punch = 0;
   }
   if (queuedPunch && punch < 0.052) startPunch();
+  const oldPhase = phase, oldX = pos.x, oldZ = pos.z;
   if (phase === "walk") walk(dt, x, z);
   else if (phase === "fall") {
     pos.z = max(0, pos.z - 5 * dt);
@@ -817,6 +847,9 @@ function update(dt) {
     }
   } else if (phase !== "end") drive(dt, x, z);
   if (phase === "end") return;
+  // Ignorar teletransportes al subir al pato o desplegar el ala delta.
+  const driving = dt > 0 && oldPhase === phase && (phase === "boat" || phase === "fly");
+  trackSpeed(dt, driving ? (pos.x - oldX) / dt : vx, driving ? (pos.z - oldZ) / dt : vz);
   for (let o of drops) {
     o.position.y -= dt * 19;
     if (o.position.y < -11) o.position.y = 30;
@@ -967,7 +1000,7 @@ function update(dt) {
   const focus = 1.36 + 0.105 * solar;
   const danceDistance = Math.max(
     3.12 + 0.24 * solar + 0.035 * cos(pi * beat),
-    (cam.fov > 65 ? 1.91 : 2.43) / cam.aspect,
+    (cam.aspect < .8 ? 1.91 : 2.43) / cam.aspect,
   );
   const dolly = (v, d) => v + (d - v) * close;
   // La cámara baja se acerca en reposo y recupera el campo de visión al moverse.
@@ -980,7 +1013,10 @@ function update(dt) {
       distancia * retrato,
     danceDistance,
   );
-  camY += (pos.y - camY) * (1 - Math.exp(-dt * 9));
+  // Amortiguar el despegue y seguir antes el descenso para ver dónde aterrizar.
+  const lift = phase === "walk" && air && !reducedMotion.matches;
+  const verticalRate = lift ? (vy > 0 ? 6 : 12) : 9;
+  camY += (pos.y - camY) * (1 - Math.exp(-dt * verticalRate));
   const normalHeight = low
     ? 2.15 - 0.54 * retrato
     : phase === "fall"
@@ -1003,7 +1039,11 @@ function update(dt) {
     camY + dolly(normalHeight, focus + 0.14),
     pos.z + cos(orbit) * zoom,
   );
-  cam.lookAt(pos.x, camY + dolly(normalTarget, focus), pos.z);
+  cam.lookAt(
+    pos.x + tracking.x * (1 - close),
+    camY + dolly(normalTarget, focus),
+    pos.z + tracking.z * (1 - close),
+  );
   $("#score").textContent =
     "◉ " + save.coins + "　Nv. " + (1 + Math.floor(save.coins / 10));
   $("#mission").textContent =

@@ -585,6 +585,36 @@ function createTrail() {
   }
   return {groundHit, tick, clear};
 }
+function smashCrate(p) {
+  const strong = !reducedMotion.matches;
+  player.effects.impact(p.clone().add(new V(0,.32,0)), true);
+  impactPause = strong ? .067 : .025;
+  sample(muestrasHuma.length - 1, .84, .94 + rand() * .12);
+  sweepFx(152, 42, .18, .24);
+  sweepFx(820, 175, .055, .08);
+  if (strong) {
+    const ring = put(scene, new T.Mesh(shotRing, shotInk[1]), p.x, p.y+.16, p.z);
+    ring.quaternion.copy(cam.quaternion);
+    ring.scale.setScalar(.32);
+    fx.push({o:ring, shock:true, life:.20});
+  }
+  const count = strong ? 16 : 5;
+  for (let i=0; i<count; i++) {
+    const angle = (i + rand()) * 2*pi/count;
+    const speed = (strong ? 3 : 1) * (1 + rand());
+    const length = .2 + rand()*.43;
+    const o = box(scene, [0xa94d1c,0xffb43c,0xe48933,0xffda86][i%4],
+      p.x+.32*cos(angle),p.y+.2,p.z+.32*sin(angle),length,.07+rand()*.09,.085);
+    o.rotation.set(rand()*pi,angle,rand()*pi);
+    fx.push({o, wood:o.scale.clone(), life:.48+rand()*.26,
+      v:new V(speed*cos(angle), 2+rand()*4, speed*sin(angle))});
+    if (strong && i%2===0) {
+      const spark=put(scene,new T.Mesh(rock,shotInk[3]),p.x,p.y+.2,p.z);
+      spark.scale.setScalar(.12);
+      fx.push({o:spark,spark:true,life:.24,v:new V(8*cos(angle),rand()*7,8*sin(angle))});
+    }
+  }
+}
 function burst(v, n = 18) {
   for (let i = 0; i < n; i++) {
     let o = box(
@@ -956,7 +986,11 @@ function update(dt) {
   }
   for (let a of fx) {
     a.life -= dt;
-    if (a.pulse) {
+    if (a.shock) {
+      const t = clamp(1-a.life/.20,0,1);
+      a.o.scale.setScalar(.32+1.64*(1-(1-t)**2));
+      a.o.visible = a.life > .01;
+    } else if (a.pulse) {
       a.o.scale.setScalar(.16 + (.16-a.life)*4.7);
     } else if (a.shot) {
       // El proyectil converge desde la mano al eje de puntería del jugador.
@@ -971,6 +1005,10 @@ function update(dt) {
         fx.push({o:spark, spark:true, life:.19, v:new V(rand()*3-1.5,rand()*3,rand()*3-1.5)});
       }
     } else {
+      if (a.wood) {
+        a.o.scale.copy(a.wood).multiplyScalar(clamp(a.life/.23,0,1));
+        a.o.rotation.z += 11*dt;
+      }
       if (a.spark) a.o.scale.setScalar(max(0,a.life)*.72);
       a.v.y -= dt * 17;
       a.o.position.addScaledVector(a.v, dt);
@@ -994,7 +1032,6 @@ function update(dt) {
       if (shot) {
         shot.life = 0;
         shot.o.visible = false;
-        player.effects.impact(shot.o.position,true);
         shotSound(true);
       }
       else if (
@@ -1017,20 +1054,12 @@ function update(dt) {
         : d > 1.36 || high > 1.64
     )
       continue;
-    if (crate && (punch || spin)) {
-      player.effects.impact(
-        p
-          .clone()
-          .lerp(pos, 0.19)
-          .add(new V(0, 0.51, 0)),
-        true,
-      );
-      impactPause = 0.046;
-      tone(83, 0.21, "triangle");
-    }
     o.visible = false;
-    burst(p, crate ? 24 : 9);
-    tone(crate ? 166 : 800, 0.19);
+    if (crate) smashCrate(p);
+    else {
+      burst(p,9);
+      tone(800,.19);
+    }
     if (kind === "sun") return finish();
     if (kind === "flower") {
       confetti = player.flower.visible = true;

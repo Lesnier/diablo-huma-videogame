@@ -36,7 +36,7 @@ function message(array $row, string $recipient, string $sender): PHPMailer {
     return $mail;
 }
 
-function processCertificates(PDO $db, array $cfg): void {
+function processCertificates(PDO $db, array $cfg, ?string $onlySession = null): void {
     $key = trim($cfg['STRIPE_SECRET']??'');
     $live = str_starts_with($key,'sk_live_') && ($cfg['HUMA_LIVE']??'')==='yes';
     if (!$live && !str_starts_with($key,'sk_test_')) return;
@@ -52,6 +52,7 @@ function processCertificates(PDO $db, array $cfg): void {
     $q->execute([(int)$live,(int)$send,time()]);
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $id = $row['session'];
+        if ($onlySession !== null && $id !== $onlySession) continue;
         $failed = false;
         if (!$row['described']) {
             try {

@@ -52,48 +52,6 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad de la entrega de prueba.
-$transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" <<'DIAG'
-<?php
-require 'founders/worker.php';
-$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
-if(!str_starts_with($cfg['STRIPE_SECRET']??'','sk_test_'))exit(1);
-$lock=fopen('data/certificates.lock','c');
-if(!flock($lock,LOCK_EX))exit(1);
-$db=new PDO('sqlite:data/huma.sqlite');
-$row=$db->query("SELECT c.session,c.sent FROM certificates c JOIN donors d USING(session) JOIN founders f ON d.email=f.email AND d.live=f.live WHERE d.live=0 AND d.email='fundador-huma-1@example.com' AND f.number=1 ORDER BY c.issued LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-if(!$row)exit(1);
-if(!$row['sent']){
-    $cfg['HUMA_TEST_EMAIL']='lesinnov@gmail.com';
-    processCertificates($db,$cfg,$row['session']);
-}
-$q=$db->prepare('SELECT sent FROM certificates WHERE session=?');
-$q->execute([$row['session']]);
-echo 'HumaCheck TEST-0001 SMTP accepted='.(int)!!$q->fetchColumn()."\n";
-DIAG
-$transport "$target" "cd '$private' && bash -s" <<'MAILCHECK'
-mid=$(runuser -u www -- php -r '
-$db=new PDO("sqlite:data/huma.sqlite");
-$id=$db->query("SELECT session FROM certificates JOIN donors USING(session) WHERE live=0 AND email=\x27fundador-huma-1@example.com\x27 ORDER BY issued LIMIT 1")->fetchColumn();
-if($id)echo hash("sha256",$id)."@huma.lesinnovations.tech";')
-[ -n "$mid" ] || exit 1
-logs() {
-  if test -r /var/log/maillog; then tail -n 3000 /var/log/maillog;
-  elif test -r /var/log/mail.log; then tail -n 3000 /var/log/mail.log;
-  else journalctl --since '1 hour ago' --no-pager; fi
-}
-for n in 1 2 3 4 5 6; do
-  queue=$(logs | grep -F "message-id=<$mid>" | sed -nE 's/.*: ([A-Za-z0-9]+): message-id=.*/\1/p' | tail -1)
-  if [[ -n "$queue" ]]; then
-    result=$(logs | grep -F ": $queue: " | grep -Fi 'to=<lesinnov@gmail.com>' | tail -1)
-    if [[ -n "$result" ]]; then
-      echo "HumaCheck $(echo "$result" | grep -oE 'relay=[a-zA-Z0-9.-]+|dsn=[0-9.]+|status=[a-z]+|[245][0-9][0-9] [245]\.[0-9]\.[0-9]+|timed out|refused|blocked|unauthenticated' | xargs)"
-      break
-    fi
-  fi
-  sleep 5
-done
-MAILCHECK
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

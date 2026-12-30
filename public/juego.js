@@ -78,6 +78,7 @@ function graficos() {
 let fpsSince = 0,
   fpsFrames = 0;
 let sunLight,
+  churo,
   renderer,
   scene,
   cam,
@@ -191,6 +192,7 @@ function setup() {
   requestAnimationFrame(frame);
 }
 function clean() {
+  churo = null;
   if (!scene) return;
   trail = null;
   Andes.dispose();
@@ -483,6 +485,12 @@ function volcano() {
     let x = sin(i * 1.45) * 2,
       y = i * 1.51,
       z = -3 - i * 5;
+    if (i === 3) {
+      platform(x, y, z, 9, 4);
+      churo = createChuro(x, y, z);
+      pickup("coin", x + 2.7, y + 0.78, z);
+      continue;
+    }
     platform(x, y, z, 6, 4);
     pickup(i % 2 ? "coin" : "box", x, y + 0.78, z);
     tree(x + (i % 2 ? 1 : -1) * 2.37, y, z, 1);
@@ -654,6 +662,7 @@ function reset() {
     return start(level);
   resetMotion();
   pos.copy(checkpoint);
+  churo?.reset();
   flip = land = spin = vy = air = yaw = dance = 0;
   trail.clear();
   resetCamera();
@@ -1069,6 +1078,7 @@ function update(dt) {
       persist();
     }
   }
+  if (phase === "walk") churo?.update(dt);
   let flying = phase === "fly" || phase === "fall";
   sunLight.position.set(pos.x - 15, pos.y + 29, pos.z + 8);
   sunLight.target.position.copy(pos);

@@ -10,9 +10,7 @@ let selected = 0,
   save = { coins: 0, suns: [], best: 0 },
   uid,
   mode = "map";
-try {
-  muted = localStorage.humaMuted === "1";
-} catch {}
+// El silencio solo se aplica durante la sesión actual.
 
 // Una pista por mundo. Solo se descarga la que se va a escuchar.
 const scores = ["quilotoa", "pailon", "cotopaxi", "salto-del-sol"].map((name,i) => {
@@ -153,7 +151,7 @@ function sound() {
   $("#sound").title = label;
   $("#sound").setAttribute("aria-label", label);
   if (needsGesture && !muted) {
-    $("#sound").textContent = "♫ Activar sonido";
+    $("#sound").textContent = "♫ Toca para escuchar";
     return;
   }
   $("#sound").innerHTML =
@@ -168,9 +166,6 @@ $("#sound").onclick = () => {
   needsGesture = false;
   if (muted) activeFx.forEach(src => src.stop());
   else prepareFx();
-  try {
-    localStorage.humaMuted = muted ? "1" : "0";
-  } catch {}
   syncMusic();
   sound();
   tone();

@@ -52,6 +52,70 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
+# Diagnóstico de disponibilidad y prueba única autorizada del saludo SMTP.
+$transport "$target" "cd '$private' && bash -se" <<'CHECK'
+name=mail.lesinnovations.tech
+old=$(postconf -xh smtp_helo_name)
+test "$old" = server.lesinnovations.tech || test "$old" = "$name"
+getent ahostsv4 "$name" | grep -q '^191\.101\.0\.20 '
+if [ "$old" != "$name" ]; then
+  backup=$(mktemp /root/huma-postfix-main.XXXXXX)
+  cat "$(postconf -h config_directory)/main.cf" > "$backup"
+  postconf -e "smtp_helo_name = $name"
+  if ! postfix check || ! postfix reload || ! postfix status || [ "$(postconf -xh smtp_helo_name)" != "$name" ]; then
+    cat "$backup" > "$(postconf -h config_directory)/main.cf"
+    postfix reload
+    exit 1
+  fi
+  sleep 4
+fi
+echo "HumaCheck EHLO $(postconf -xh smtp_helo_name)"
+runuser -u www -- php -d display_errors=0 <<'PHP'
+<?php
+require 'founders/worker.php';
+$db=new PDO('sqlite:data/huma.sqlite');
+$db->exec('PRAGMA query_only=ON');
+$row=$db->query("SELECT c.session,c.issued,d.live,d.name,f.public_code FROM certificates c JOIN donors d USING(session) JOIN founders f USING(live,email) WHERE d.live=0 AND d.email='fundador-huma-1@example.com' ORDER BY c.issued LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if(!$row || !str_starts_with($row['public_code'],'TEST-'))exit(1);
+$mail=message($row,'lesinnov@gmail.com','support@lesinnovations.tech');
+$mail->MessageID='<prueba-ehlo-52675504900@huma.lesinnovations.tech>';
+$mail->isSMTP();
+$mail->Host='127.0.0.1';
+$mail->Port=25;
+$mail->SMTPAutoTLS=false;
+$mail->Timeout=15;
+$flag='data/prueba-ehlo-52675504900';
+if(!file_exists($flag)){
+  if(!fopen($flag,'x'))exit(1);
+  $mail->send();
+  echo "HumaCheck certificado aceptado por SMTP local\n";
+}
+PHP
+CHECK
+$transport "$target" "cd '$private' && bash -s" <<'MAILCHECK'
+mid=prueba-ehlo-52675504900@huma.lesinnovations.tech
+[ -n "$mid" ] || exit 1
+logs() {
+  if test -r /var/log/maillog; then tail -n 3000 /var/log/maillog;
+  elif test -r /var/log/mail.log; then tail -n 3000 /var/log/mail.log;
+  else journalctl --since '1 hour ago' --no-pager; fi
+}
+for n in 1 2 3 4 5 6; do
+  queue=$(logs | grep -F "message-id=<$mid>" | sed -nE 's/.*: ([A-Za-z0-9]+): message-id=.*/\1/p' | tail -1)
+  if [[ -n "$queue" ]]; then
+    result=$(logs | grep -F ": $queue: " | grep -Fi 'to=<lesinnov@gmail.com>' | tail -1)
+    if [[ -n "$result" ]]; then
+      echo "HumaCheck $(echo "$result" | grep -oE 'relay=[a-zA-Z0-9.-]+|dsn=[0-9.]+|status=[a-z]+|[245][0-9][0-9] [245]\.[0-9]\.[0-9]+|timed out|refused|blocked|unauthenticated' | xargs)"
+      if [ -r /var/log/rspamd/rspamd.log ]; then
+        flags=$(grep -F "$mid" /var/log/rspamd/rspamd.log | grep 'rspamd_task_write_log' | tail -1 | grep -oE 'no action|add header|reject|[A-Z_0-9]{4,}\([0-9.-]+\)' | xargs)
+        echo "HumaCheck Rspamd $flags"
+      fi
+      break
+    fi
+  fi
+  sleep 5
+done
+MAILCHECK
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

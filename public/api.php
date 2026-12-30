@@ -59,6 +59,10 @@ if($a==='hook'){
     }
     reply(['received'=>true]);
 }
+if($a==='status'){
+    $count=$db->query("SELECT COUNT(DISTINCT lower(trim(email))) FROM donors WHERE live=1 AND trim(email)<>''")->fetchColumn();
+    reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'supporters'=>(int)$count]);
+}
 if(!in_array($a,['visit','play','win','retry','pay'],true))reply([],404);
 $minute=intdiv(time(),60);
 $id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.($a==='pay'?'p':'v'));

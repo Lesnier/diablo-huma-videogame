@@ -28,19 +28,34 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
 unset SSH_KNOWN_HOSTS
 transport="ssh -p $SSH_PORT -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/hosts -o ConnectTimeout=15"
 $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' && test -w '$private' && command -v rsync" || fail 'Revisa SSH, la clave de host, rsync y permisos de escritura en las dos carpetas de aaPanel.'
-# Diagnóstico limitado a permisos y extensiones. Nunca se imprime el contenido del .env.
+# PHP-FPM debe poder leer la configuración privada y escribir las estadísticas.
 $transport "$target" "bash -s -- '$site' '$private'" <<'CHECK'
-site=$1
+set -eu
+ini="$1/.user.ini"
 private=$2
-for file in "$private" "$private/data" "$private/data/huma.sqlite" "$private/.env" "$site/.user.ini"; do
-  stat -c '%a %U:%G %n' "$file" || true
-done
-if grep -q '^open_basedir' "$site/.user.ini" 2>/dev/null; then
-  grep -qF "$private/" "$site/.user.ini" && echo 'PHP incluye directorio privado' || echo 'PHP restringido al sitio'
-  lsattr "$site/.user.ini"
+[ -f "$ini" ] || exit 0
+[ ! -L "$ini" ] && [ ! -L "$private" ] || exit 1
+pattern='^[[:space:]]*open_basedir[[:space:]]*='
+grep -Eq "$pattern" "$ini" || exit 0
+grep -E "$pattern" "$ini" | grep -Fq "$private/" && exit 0
+# Solo modificar el formato simple de aaPanel. Conservar la lista de rutas existente.
+[ "$(grep -Ec "$pattern" "$ini")" = 1 ]
+grep -Eq "${pattern}[[:space:]]*/[a-zA-Z0-9./_:-]+$" "$ini"
+grep -E "$pattern" "$ini" | grep -Fq "$1/"
+umask 077
+backup=$(mktemp "$private/ini-before-huma.XXXXXX")
+cat "$ini" > "$backup"
+locked=$(lsattr -d "$ini" | cut -d' ' -f1)
+restore_lock() {
+  case "$locked" in *i*) chattr +i "$ini";; esac
+}
+trap restore_lock EXIT
+case "$locked" in *i*) chattr -i "$ini";; esac
+if ! sed -E "/$pattern/s|$|:$private/|" "$backup" > "$ini" || ! grep -Fq "$private/" "$ini"; then
+  cat "$backup" > "$ini"
+  exit 1
 fi
-grep -oE 'enable-php-[0-9]+' /www/server/panel/vhost/nginx/huma.lesinnovations.tech.conf || true
-php -m | grep -Ei 'pdo|sqlite|curl' || true
+echo 'PHP: acceso limitado al directorio privado de la demo añadido.'
 CHECK
 # No se borran archivos de aaPanel ni se sincronizan datos del VPS.
 rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \

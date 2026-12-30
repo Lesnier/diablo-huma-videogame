@@ -52,13 +52,6 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
   --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
-# Diagnóstico de disponibilidad del saludo saliente y selector del dominio.
-$transport "$target" 'bash -s' <<'MAILCHECK'
-echo "HumaCheck EHLO $(postconf -xh smtp_helo_name) relay-configured=$(postconf -h relayhost | grep -c .)"
-echo "HumaCheck overrides $(postconf -P | grep -c 'smtp_helo_name')"
-echo "HumaCheck dns $(getent ahostsv4 mail.lesinnovations.tech | head -1 | cut -d' ' -f1)"
-rspamadm configdump dkim_signing 2>/dev/null | awk '/lesinnovations[.]tech/ {domain=1} domain && /selector =/ {print "HumaCheck domain", $0; exit} domain && /}/ {domain=0}'
-MAILCHECK
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null
 status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DOMAIN/api.php")

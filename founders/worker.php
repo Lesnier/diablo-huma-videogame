@@ -82,11 +82,16 @@ function message(array $row, string $recipient, string $sender): PHPMailer {
     $mail = new PHPMailer(true);
     $mail->CharSet = 'UTF-8';
     $mail->setFrom($sender,'Diablo Huma · LES Innovations');
-    $mail->addReplyTo('lesinnov@gmail.com');
+    // Responder directamente al remitente de soporte.
+    $mail->Hostname = 'huma.lesinnovations.tech';
+    $mail->Helo = $mail->Hostname;
     $mail->addAddress($recipient);
     $mail->MessageID = '<'.hash('sha256',$row['session']).'@huma.lesinnovations.tech>';
-    $mail->Subject = ($row['live']?'':'[PRUEBA] ').'Diablo Huma · Tu certificado de fundador '.$code;
-    $mail->Body = "¡Gracias, ".$row['name']."!\n\nTu aporte nos ayuda a crear los mundos de Diablo Huma · Los tres soles. Tu código de fundador es ".$code.". Encontrarás tu certificado en el PDF adjunto.\n\nTe avisaremos a este correo cuando esté listo el acceso anticipado.\n\nEquipo de Diablo Huma\nhttps://huma.lesinnovations.tech";
+    $mail->Subject = $row['live'] ? 'Tu certificado de fundador de Diablo Huma' : 'Diablo Huma · Certificado de prueba';
+    $intro = $row['live']
+        ? 'Gracias por apoyar el desarrollo de Diablo Huma. Te avisaremos cuando esté listo el acceso anticipado.'
+        : 'Este mensaje confirma la prueba de entrega de Diablo Huma. No se realizó ningún cobro real.';
+    $mail->Body = "Hola, ".$row['name'].".\n\n".$intro."\n\nTu certificado está adjunto en formato PDF. Tu código de fundador es ".$code.".\n\nSi tienes preguntas sobre el certificado, responde a este correo.\n\nEquipo de Diablo Huma\nLES Innovations";
     $mail->addStringAttachment(certificate($row),"Diablo-Huma-$code.pdf",'base64','application/pdf');
     return $mail;
 }

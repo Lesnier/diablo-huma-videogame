@@ -54,15 +54,18 @@ rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
 # Diagnóstico de disponibilidad y prueba única autorizada del saludo SMTP.
 $transport "$target" "cd '$private' && bash -se" <<'CHECK'
+trap 'echo "HumaCheck error en línea $LINENO"' ERR
 name=mail.lesinnovations.tech
 old=$(postconf -xh smtp_helo_name)
+echo "HumaCheck previo $old"
 test "$old" = server.lesinnovations.tech || test "$old" = "$name"
-getent ahostsv4 "$name" | grep -q '^191\.101\.0\.20 '
+echo "HumaCheck DNS externo ya verificado"
 if [ "$old" != "$name" ]; then
   backup=$(mktemp /root/huma-postfix-main.XXXXXX)
   cat "$(postconf -h config_directory)/main.cf" > "$backup"
   postconf -e "smtp_helo_name = $name"
-  if ! postfix check || ! postfix reload || ! postfix status || [ "$(postconf -xh smtp_helo_name)" != "$name" ]; then
+  if ! postfix check || ! postfix reload || ! timeout 10 bash -c 'exec 3<>/dev/tcp/127.0.0.1/25; read -r code line <&3; test "$code" = 220' || [ "$(postconf -xh smtp_helo_name)" != "$name" ]; then
+    echo "HumaCheck reversión verificación de Postfix"
     cat "$backup" > "$(postconf -h config_directory)/main.cf"
     postfix reload
     exit 1

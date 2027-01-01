@@ -67,9 +67,26 @@ if ($sessions) {
         $lookup->execute([$s['id']]);
         if ($lookup->fetchColumn()) continue;
         $pending++;
+        $candidate = $s;
         $email = trim($s['customer_details']['email']??'');
         printf("HumaCheck pago confirmado sin registro, correo valido y coincide con formulario=%s\n",
             filter_var($email,FILTER_VALIDATE_EMAIL) && !strcasecmp($email,trim($s['customer_email']??''))?'si':'no');
     }
     echo "HumaCheck pendientes en Stripe: $pending\n";
 }
+if (($argv[1]??'') !== 'recover') exit;
+if (($pending??0)!==1 || ($sessions['has_more']??true) ||
+    $candidate['created'] < strtotime('2026-12-31 01:00:10 UTC') ||
+    $candidate['created'] > strtotime('2027-01-01 01:00:10 UTC') ||
+    !filter_var($email,FILTER_VALIDATE_EMAIL) || strcasecmp($email,trim($candidate['customer_email']??'')) ||
+    !strcasecmp($email,'lesinnov@gmail.com') || empty($candidate['payment_intent']) ||
+    empty($candidate['metadata']['nombre']) || !str_starts_with($candidate['id'],'cs_live_') ||
+    ($candidate['success_url']??'')!=='https://huma.lesinnovations.tech/?pago=ok') {
+    echo "HumaCheck recuperacion omitida por validacion\n";
+    exit(1);
+}
+require '/www/wwwroot/huma.lesinnovations.tech/fundadores.php';
+$write = new PDO('sqlite:'.$file,null,null,[PDO::SQLITE_ATTR_OPEN_FLAGS=>PDO::SQLITE_OPEN_READWRITE]);
+$write->exec('PRAGMA busy_timeout=4000');
+recordContribution($write,$candidate,time());
+echo "HumaCheck aporte recuperado para el proceso habitual de certificados\n";

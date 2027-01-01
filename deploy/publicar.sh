@@ -28,8 +28,16 @@ printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
 unset SSH_KNOWN_HOSTS
 transport="ssh -p $SSH_PORT -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/hosts -o ConnectTimeout=15"
 $transport "$target" "test -d '$site' && test -w '$site' && test -d '$private' && test -w '$private' && command -v rsync" || fail 'Revisa SSH, la clave de host, rsync y permisos de escritura en las dos carpetas de aaPanel.'
-if [[ "${HUMA_CHECK_ONLY:-}" == true ]]; then
-  $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" < deploy/comprobar.php
+if [[ "${HUMA_CHECK_ONLY:-}" == true || "${HUMA_RECOVER:-}" == true ]]; then
+  action=read
+  if [[ "${HUMA_RECOVER:-}" == true && "${HUMA_CHECK_ONLY:-}" != true ]]; then action=recover; fi
+  $transport "$target" 'bash -s' <<'LOG'
+log=/www/wwwlogs/huma.lesinnovations.tech.log
+if [[ -r "$log" ]]; then
+  tail -n 50000 "$log" | awk '/"POST \/api.php\?a=hook HTTP\// && $9 ~ /^[0-9][0-9][0-9]$/ {s[++n]=$9} END {print "HumaCheck ultimas respuestas del hook"; for(i=n-4;i<=n;i++) if(i>0) print "HumaCheck HTTP " s[i]}'
+else echo "HumaCheck registro HTTP no disponible"; fi
+LOG
+  $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0 -- '$action'" < deploy/comprobar.php
   exit 0
 fi
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.

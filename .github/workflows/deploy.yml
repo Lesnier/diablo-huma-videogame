@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      recuperar_unico:
+        description: Recuperar el único aporte autorizado de la ventana del 31 de diciembre
+        type: boolean
+        default: false
       solo_diagnostico:
         description: Comprobar aportes recientes de USD 2 sin publicar ni enviar correos
         type: boolean
@@ -53,6 +57,7 @@ jobs:
       - name: Publicar en aaPanel por SSH
         env:
           HUMA_CHECK_ONLY: ${{ inputs.solo_diagnostico }}
+          HUMA_RECOVER: ${{ inputs.recuperar_unico }}
           DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED || secrets.DEPLOY_ENABLED }}
           HUMA_TEST_EMAIL: ${{ secrets.HUMA_TEST_EMAIL }}
           HUMA_TEST_SINCE: ${{ vars.HUMA_TEST_SINCE }}

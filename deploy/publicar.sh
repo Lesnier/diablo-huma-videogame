@@ -106,4 +106,4 @@ status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$SITE_DO
 
 # Verificar SQLite y PHP con una consulta que no registra visitas ni inicia pagos.
 curl --fail --silent --show-error --max-time 20 -H 'Content-Type: application/json' \
-  -d '{}' "https://$SITE_DOMAIN/api.php?a=status" | grep -q '"supporters":' || fail 'Revisa open_basedir, PDO SQLite y la carpeta privada de datos.'
+  -d '{}' "https://$SITE_DOMAIN/api.php?a=status" | grep -q '"ready":' || fail 'Revisa open_basedir, PDO SQLite y la carpeta privada de datos.'

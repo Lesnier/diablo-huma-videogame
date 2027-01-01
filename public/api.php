@@ -60,8 +60,7 @@ if($a==='hook'){
     reply(['received'=>true]);
 }
 if($a==='status'){
-    $count=$db->query("SELECT COUNT(DISTINCT lower(trim(email))) FROM donors WHERE live=1 AND trim(email)<>''")->fetchColumn();
-    reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'supporters'=>(int)$count]);
+    reply(['ready'=>(bool)$ready,'live'=>$live&&$ready]);
 }
 if(!in_array($a,['visit','play','win','retry','support','pay','certificate'],true))reply([],404);
 $minute=intdiv(time(),60);

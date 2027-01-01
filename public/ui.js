@@ -369,14 +369,25 @@ async function support(origin) {
   api("support", {...campaignData(), supportRef}).catch(() => {});
   window.humaPixel?.custom("SupportClick");
   modal(
-    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al completar el pago podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
+    `<h2>¡Sé parte de Diablo Huma!</h2>
+     <p>Con $2 ya nos ayudas a crear nuevos mundos y personajes inspirados en los paisajes y las leyendas del Ecuador.</p>
+     <div id="community">
+       <strong>Únete a la comunidad fundadora</strong>
+       <ul>
+         <li>Certificado en PDF descargable y por correo</li>
+         <li>Código único con beneficios al lanzamiento</li>
+         <li>Invitación al acceso anticipado</li>
+       </ul>
+     </div>
+     <p id="amountTitle">Elige tu aporte en USD</p>
+     <form><div class="amounts" role="group" aria-labelledby="amountTitle">` +
       campaña.montos
         .map(
           (n) =>
             '<button type="button" data-amount="' + n + '">$' + n + "</button>",
         )
         .join("") +
-      '<input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside role="status">Consultando disponibilidad…</aside></form>',
+      '</div><input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside role="status">Consultando disponibilidad…</aside></form>',
   );
   const f = $("article form");
   if (query.get("pago") === "ok" && /^[a-f0-9]{24}$/.test(query.get("ref") || "")) {
@@ -387,7 +398,6 @@ async function support(origin) {
     receipt.onclick = () => founderReceipt(query.get("ref"));
     $("article h2").after(receipt);
   }
-  const community = $("#community");
   const note = f.querySelector("aside");
   let ready = false;
   f.querySelectorAll("[data-amount]").forEach(
@@ -421,14 +431,6 @@ async function support(origin) {
   };
   const status = await api("status").catch(() => null);
   if (!f.isConnected) return;
-  const count = status?.supporters;
-  if (Number.isSafeInteger(count) && count >= 0) {
-    community.hidden = false;
-    community.textContent = count === 0
-      ? "¡Sé la primera persona en apoyar el juego!"
-      : count === 1 ? "1 persona ya apoyó el juego"
-      : count.toLocaleString("es-EC") + " personas ya apoyaron el juego";
-  }
   ready = Boolean(status?.ready && campaña.contacto);
   if (!ready) {
     note.textContent = "Los pagos aún no están disponibles. Escríbenos a " + campaña.contacto + ".";
@@ -439,7 +441,7 @@ async function support(origin) {
     '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre">' +
     '<input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado">' +
     '<label><input type="checkbox" required> Acepto que guarden mi nombre y correo para gestionar mi aporte y enviarme el certificado y la invitación. Para modificar o eliminar mis datos, puedo escribir a <a></a>. Stripe procesa el pago.</label>' +
-    '<button type="submit" class="pink">' + (status.live ? "Realizar aporte" : "Realizar aporte de prueba") + "</button>");
+    '<button type="submit" class="pink">' + (status.live ? "♥ Quiero ser fundador" : "Realizar aporte de prueba") + "</button>");
   const contact = f.querySelector("a");
   contact.textContent = campaña.contacto;
   contact.href = "mailto:" + campaña.contacto;

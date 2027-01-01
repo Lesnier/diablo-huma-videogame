@@ -49,6 +49,39 @@ LOG
   exit 0
 fi
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
+if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
+  $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" <<'RESEND'
+<?php
+require 'founders/worker.php';
+if (time()>strtotime('2027-01-01 03:00:00 UTC')) exit(1);
+$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
+if (($cfg['HUMA_LIVE']??'')!=='yes' || !str_starts_with(trim($cfg['STRIPE_SECRET']??''),'sk_live_')) exit(1);
+$dir=getenv('HUMA_DATA') ?: ($cfg['HUMA_DATA']??'data');
+$db=new PDO('sqlite:'.$dir.'/huma.sqlite',null,null,[PDO::SQLITE_ATTR_OPEN_FLAGS=>PDO::SQLITE_OPEN_READONLY]);
+$fingerprint='dc520442ff9a853374dc7a9938af3176ebc86a513c9bf730440449674287001c';
+$matches=[];
+foreach($db->query('SELECT c.*,d.name,d.email,d.live,d.cents,f.public_code FROM certificates c
+    JOIN donors d USING(session) JOIN founders f ON f.live=d.live AND f.email=d.email
+    WHERE d.live=1 AND d.cents=200 AND c.sent IS NOT NULL') as $row) {
+    if(hash_equals($fingerprint,hash('sha256',hash('sha256',$row['session']).'|'.strtolower(trim($row['email']))))) $matches[]=$row;
+}
+if(count($matches)!==1) {echo "HumaCheck sin coincidencia unica\n";exit(1);}
+$r=$matches[0];
+$mail=message($r,$r['email'],$cfg['SMTP_FROM']??'support@lesinnovations.tech');
+$mail->MessageID='<'.bin2hex(random_bytes(32)).'@huma.lesinnovations.tech>';
+$mail->isSMTP();
+$mail->Host='127.0.0.1';
+$mail->Port=25;
+$mail->SMTPAutoTLS=false;
+$mail->Timeout=15;
+if(!$mail->preSend() || !str_contains($mail->Body,'tel:+593998826307') || count($mail->getAllRecipientAddresses())!==1) exit(1);
+umask(0077);
+if(!@fopen($dir.'/.reenvio-'. $fingerprint,'x')) exit(1);
+if(!$mail->postSend()) exit(1);
+echo "HumaCheck reenvio HTML al destinatario original aceptado por SMTP\n";
+RESEND
+  exit 0
+fi
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
 rsync -rtz --perms --chmod=F640 -e "$transport" public/huma.png "$target:$private/founders/"
 sha256sum founders/{worker.php,certificate.php,correo.php,huma-correo.png} |

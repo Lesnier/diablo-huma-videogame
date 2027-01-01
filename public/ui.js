@@ -237,6 +237,7 @@ async function enterWorld(i, party = false) {
     renderWorld();
     await afterPaint();
     last = performance.now();
+    if (!party) window.humaPixel?.custom("GameStart", names[i]);
   } catch (err) {
     console.error("Error al cargar el mundo", err);
     mode = "map";
@@ -323,11 +324,22 @@ function modal(html) {
   tone();
 }
 $("#close").onclick = () => dialog.close();
-$("#help").onclick = () =>
+$("#help").onclick = () => {
   modal(
     '<h2>¡Que vuelva la fiesta!</h2><button onclick="graficos()">Calidad gráfica y FPS</button> <a href="personaje.html" target="_blank" rel="noopener" style="color:inherit">Ver personaje en 3D</a><p>Con un zapateo mandaste tres soles a volar. Recupera uno en cada isla para desbloquear el baile final.</p><p>Corre con <b>WASD o las flechas</b>. Toca Espacio para un salto corto o mantenlo para saltar más alto. Pulsa otra vez en el aire para hacer una voltereta. Combínala con J para girar en el aire. Gira con J o golpea con K para romper cajas. Recoge la flor rosa y lanza confeti con F.</p><p>Arrastra para girar la cámara. C cambia la altura, B alterna bailes y R vuelve al último punto seguro. Escape abre esta guía.</p><p>En el celular usa la palanca y los botones ↑ salto (mantén para subir más, toca otra vez para la voltereta), ↻ giro en suelo o aire, ✊ golpe, ✦ confeti, ♫ baile y ◉ cámara.</p><p>Toca el contador de soles en el mapa para elegir una habilidad. Cada 10 monedas subes de nivel y mejoras tu velocidad hasta el nivel 5. El avance se guarda en este navegador.</p><button class="gold" onclick="dialog.close()">¡Entendido!</button>',
   );
+  window.humaPixel?.settings($("article"));
+};
 const query = new URLSearchParams(location.search);
+// La referencia de descarga se conserva al recargar, fuera de la URL que ve Meta.
+if (query.get("pago") === "ok") {
+  const ref = query.get("ref") || history.state?.humaReceipt;
+  if (/^[a-f0-9]{24}$/.test(ref || "")) {
+    query.set("ref", ref);
+    try { history.replaceState({humaReceipt:ref}, "", location.pathname + "?pago=ok"); } catch {}
+  }
+}
+window.humaPixel?.start();
 async function api(action, data = {}) {
   if (location.protocol === "file:") return {};
   let res = await fetch(campaña.api + "?a=" + action, {
@@ -339,6 +351,7 @@ async function api(action, data = {}) {
   return res.json();
 }
 function track(action) {
+  if (action === "win") window.humaPixel?.custom("LevelComplete", names[selected]);
   api(action, {
     uid,
     world: selected,
@@ -349,6 +362,7 @@ function track(action) {
 }
 track("visit");
 async function support() {
+  window.humaPixel?.custom("SupportClick");
   modal(
     "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al completar el pago podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
@@ -393,6 +407,7 @@ async function support() {
     try {
       let r = await api("pay", Object.fromEntries(new FormData(f)));
       if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
+      if (r.live) window.humaPixel?.checkout(r.cents);
       location.assign(r.url);
     } catch {
       note.textContent = "No se pudo abrir Stripe. Intenta de nuevo.";
@@ -523,7 +538,11 @@ async function founderReceipt(ref) {
         if (!res.ok) throw Error();
         const result = await res.json();
         if (!active()) return;
-        if (result.available) return celebrate(result);
+        if (result.available) {
+          celebrate(result);
+          if (result.live) window.humaPixel?.purchase(result.purchase);
+          return;
+        }
         await new Promise(resolve => setTimeout(resolve, 2500));
       }
       state.textContent = "Seguimos esperando la confirmación de Stripe.";

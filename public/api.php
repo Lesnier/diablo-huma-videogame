@@ -89,7 +89,8 @@ if($a==='certificate'){
     require_once $lib.'/certificate.php';
     if(($d['download']??false)!==true){
         require_once $lib.'/correo.php';
-        reply(['available'=>true,'live'=>$live,'receipt'=>founderCopy($row,true)]);
+        reply(['available'=>true,'live'=>$live,'receipt'=>founderCopy($row,true),
+            'purchase'=>$live ? ['id'=>$row['event_id'],'cents'=>(int)$row['cents']] : null]);
     }
     require_once $lib.'/vendor/autoload.php';
     $pdf=certificate($row);
@@ -119,7 +120,7 @@ if($a==='pay'){
     bindCheckout($db,$result['id'],$token);
     setcookie('__Host-huma-'.$ref,$token,['expires'=>time()+172800,'secure'=>true,
         'path'=>'/','httponly'=>true,'samesite'=>'Lax']);
-    reply(['url'=>$result['url']]);
+    reply(['url'=>$result['url'],'live'=>$live,'cents'=>$cents]);
 }
 $clean=fn($s)=>substr(preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$s),0,64);
 $uid=$clean($d['uid']??'');

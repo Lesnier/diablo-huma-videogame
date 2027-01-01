@@ -24,6 +24,40 @@ body {
 [hidden] {
   display: none !important;
 }
+#adChoice {
+  position: absolute;
+  z-index: 20;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 430px);
+  padding: 10px 16px 13px;
+  border: 2px solid #ffcf58;
+  border-radius: 18px;
+  background: #142748;
+  text-align: center;
+  font: 14px/1.3 N;
+  box-shadow: 0 4px 12px #14274866;
+}
+#adChoice button { margin: 7px 5px 0; padding: 6px 16px; font-size: 16px; }
+@media (orientation: landscape) {
+  #adChoice { width: min(31vw, 430px); left: 8px; transform: none; }
+}
+@media (orientation: landscape) and (max-width: 950px) {
+  #adChoice { font-size: 12px; padding: 8px; }
+  #adChoice button { font-size: 13px; padding: 5px; margin: 5px 2px; }
+}
+@media (orientation: portrait) and (max-height: 800px) {
+  #adChoice { padding: 7px 9px 10px; font-size: 13px; bottom: max(4px,env(safe-area-inset-bottom)); }
+  #adChoice button { font-size: 15px; padding: 5px 15px; }
+  #mapa:has(#adChoice:not([hidden])) #sub { margin: 0.4vh 0 1vh; }
+  #mapa:has(#adChoice:not([hidden])) #play { padding: 0.22em 1.4em; }
+  #mapa:has(#adChoice:not([hidden])) #dots { visibility: hidden; }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  #mapa:has(#adChoice:not([hidden])) #sub { display: none; }
+  #mapa:has(#adChoice:not([hidden])) #play { margin-top: 8px; }
+}
 main,
 section,
 canvas {

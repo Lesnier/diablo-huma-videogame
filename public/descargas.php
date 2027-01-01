@@ -28,5 +28,6 @@ function downloadRow(PDO $db, string $token, bool $live): ?array {
         JOIN founders f ON d.live=f.live AND d.email=f.email WHERE d.session=? AND d.live=?');
     $select->execute([$session,(int)$live]);
     $row=$select->fetch(PDO::FETCH_ASSOC);
+    if ($row && $live) $row['event_id']=hash('sha256','huma-purchase:'.$session);
     return $row ?: [];
 }

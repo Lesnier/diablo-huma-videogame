@@ -29,7 +29,9 @@ jobs:
           php -l public/descargas.php
           php -l informe.php
           php -l deploy/comprobar.php
-          for js in public/*.js; do node --check "$js"; done
+          php -l public/admin/api.php
+          php tests/metrics.php
+          for js in public/*.js public/admin/*.js; do node --check "$js"; done
           bash -n deploy/publicar.sh
           test -s public/index.html
           if find public \( -type l -o -name '.env*' -o -name '*.sqlite*' -o -name '*.pem' \) -print -quit | grep -q .; then

@@ -33,6 +33,12 @@ Para verificar SSH_KNOWN_HOSTS, consulta la clave pública del host desde la con
 
 6. En [Actions](https://github.com/Lesnier/diablo-huma-videogame/actions) selecciona **Demo Diablo Huma** y **Run workflow** sobre main. A partir de entonces, cada push a main verifica el código y, con DEPLOY_ENABLED=true, publica el contenido de public/ directamente en la raíz del sitio. El servidor recibirá index.html, no public/index.html. El informe y la plantilla van al directorio privado. No se borran archivos del servidor, así que retira manualmente los obsoletos si cambias nombres. Comprueba el resultado de Actions y abre el sitio por HTTPS.
 
+## Panel privado
+
+Abre `https://huma.lesinnovations.tech/admin/` por HTTPS. En el primer despliegue el VPS crea `admin-inicial.txt` dentro de la carpeta privada de datos (por defecto `/www/wwwroot/huma.lesinnovations.tech-private/data/`). Lee el código en aaPanel y úsalo con el usuario `admin` para definir tu contraseña de 12 a 72 bytes. El código se consume al activar la cuenta. No lo copies en GitHub. La sesión dura hasta 8 horas. Tras seis intentos fallidos espera 10 minutos.
+
+El panel consulta estadísticas agregadas cada 10 segundos con la pestaña visible. El historial antiguo está agrupado en días UTC. Las visitas nuevas se agrupan según la hora de Quito. Los aportes se cuentan por fecha de confirmación y se vinculan al origen y la campaña UTM presentes al iniciar Stripe. Los pagos anteriores sin esa relación aparecen sin atribución. La conversión se calcula por navegador, con visitas y acciones dentro del período elegido. Los pagos de prueba no se contabilizan.
+
 ## Stripe
 
 Edita en el **VPS** el archivo `/www/wwwroot/huma.lesinnovations.tech-private/.env`. Usa el formato de [.env.example](.env.example), sin espacios a los lados del signo igual. Para pruebas locales con el servidor PHP, usa `privado/.env` junto a la carpeta public. Las variables del proceso PHP tienen prioridad. La ruta absoluta HUMA_ENV_FILE permite usar otra ubicación.

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Estadísticas · Diablo Huma</title>
+  <link rel="icon" href="../icono.webp">
+  <link rel="stylesheet" href="panel.css?v=1">
+  <script defer src="panel.js?v=1"></script>
+</head>
+<body>
+  <main id="access">
+    <div class="login">
+      <div class="art">
+        <div class="brand">DIABLO <span>HUMA</span><small>✦ LOS TRES SOLES ✦</small></div>
+        <img src="../huma.webp" alt="">
+      </div>
+      <form id="login" method="post" action="api.php">
+        <div class="eyebrow">LES INNOVATIONS</div>
+        <h1>Panel privado</h1>
+        <label>Usuario<input name="user" value="admin" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label id="first" hidden>Código de activación<input name="code" type="password" autocomplete="one-time-code" disabled></label>
+        <label><span id="passLabel">Contraseña</span><input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="primary">Entrar al panel <span>→</span></button>
+        <p id="notice" role="alert"></p>
+      </form>
+    </div>
+  </main>
+  <div id="dashboard" hidden>
+    <header><div class="wrap top">
+      <div class="brand">DIABLO <span>HUMA</span><small>✦ LOS TRES SOLES ✦</small></div>
+      <nav><a href="#overview">Resumen</a><a href="#worlds">Mundos</a><a href="#sources">Campañas</a></nav>
+      <button id="logout">Salir ↗</button>
+    </div></header>
+    <main class="wrap" id="overview">
+      <div class="head">
+        <div><h1>Resumen del juego</h1><div class="status"><span id="live">Actualizando</span><span id="updated"></span><button id="refresh" aria-label="Actualizar ahora">↻</button></div></div>
+        <div id="period" role="group" aria-label="Período">
+          <button data-range="1">Hoy</button><button data-range="7" aria-pressed="true">7 días</button><button data-range="30">30 días</button><button data-range="all">Todo</button>
+        </div>
+      </div>
+      <p id="error" role="alert" hidden></p>
+      <div class="numbers" id="numbers"></div>
+      <div class="split">
+        <section><h2>Actividad diaria</h2>
+          <div class="key"><span>Visitas</span><span>Jugadores únicos</span></div>
+          <div id="chart"></div>
+          <details><summary>Ver cifras por día</summary><div id="daily" class="scroll"></div></details>
+        </section>
+        <section><h2>De la visita al aporte</h2><div id="journey"></div><div id="rates"></div></section>
+      </div>
+      <section id="worlds"><h2>Mundos más jugados</h2>
+        <p>Porcentaje de jugadores de cada mundo que lo completaron al menos una vez en el período.</p>
+        <div id="ranking"></div>
+      </section>
+      <section id="sources"><h2>Rendimiento por campaña</h2>
+        <p>Origen y campaña del enlace al iniciar el pago. Los ingresos son brutos, antes de comisiones y reembolsos.</p>
+        <div class="scroll" id="campaigns"></div>
+      </section>
+      <section><h2>Certificados y aportes</h2><div id="payments"></div>
+        <p>Solo pagos reales confirmados. La aceptación del servidor de correo no indica en qué carpeta terminó el mensaje.</p>
+      </section>
+      <footer>
+        <strong>Les Innovations · Ecuador</strong>
+        <p>Hora de Quito · Actualización cada 10 segundos con la pestaña visible. Los visitantes y jugadores únicos se cuentan por navegador. Los aportantes únicos se cuentan por correo.</p>
+        <p id="legacy"></p>
+        <p>Las tasas miden qué porcentaje de los visitantes únicos del período jugó o hizo un aporte vinculado en ese mismo período. Los clics en Apoyar y los pagos iniciados se registran desde la instalación del panel.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -63,7 +63,7 @@ if($a==='status'){
     $count=$db->query("SELECT COUNT(DISTINCT lower(trim(email))) FROM donors WHERE live=1 AND trim(email)<>''")->fetchColumn();
     reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'supporters'=>(int)$count]);
 }
-if(!in_array($a,['visit','play','win','retry','pay','certificate'],true))reply([],404);
+if(!in_array($a,['visit','play','win','retry','support','pay','certificate'],true))reply([],404);
 $minute=intdiv(time(),60);
 $id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.(in_array($a,['pay','certificate'],true)?$a:'v'));
 $db->exec('DELETE FROM throttle WHERE expires < '.time());
@@ -100,6 +100,11 @@ if($a==='certificate'){
     echo $pdf;
     exit;
 }
+$clean=fn($s)=>is_string($s)?substr(preg_replace('/[^a-zA-Z0-9_.-]/','',$s),0,64):'';
+$uid=$clean($d['uid']??'');
+$visitor=$uid?hash('sha256',$uid):null;
+$source=$clean($d['source']??'');
+$campaign=$clean($d['campaign']??'');
 if($a==='pay'){
     if(!$ready)reply([],503);
     $n=trim((string)($d['nombre']??''));$email=trim((string)($d['correo']??''));$amount=(string)($d['amount']??'');
@@ -118,11 +123,26 @@ if($a==='pay'){
     require_once __DIR__.'/descargas.php';
     $token=bin2hex(random_bytes(32));
     bindCheckout($db,$result['id'],$token);
+    if($live) {
+        // No bloquear el pago si falla la medición interna.
+        try {
+            $db->exec('CREATE TABLE IF NOT EXISTS attribution(
+                session TEXT PRIMARY KEY, visitor TEXT, source TEXT, campaign TEXT, started INTEGER)');
+            $db->prepare('INSERT OR IGNORE INTO attribution VALUES(?,?,?,?,?)')
+                ->execute([$result['id'],$visitor,$source,$campaign,time()]);
+        } catch(Throwable $e) { error_log('Huma: atribución no disponible'); }
+    }
     setcookie('__Host-huma-'.$ref,$token,['expires'=>time()+172800,'secure'=>true,
         'path'=>'/','httponly'=>true,'samesite'=>'Lax']);
     reply(['url'=>$result['url'],'live'=>$live,'cents'=>$cents]);
 }
-$clean=fn($s)=>substr(preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$s),0,64);
-$uid=$clean($d['uid']??'');
-$db->prepare('INSERT INTO activity VALUES(?,?,?,?,?,?)')->execute([gmdate('Y-m-d'),$a,(int)($d['world']??0),$uid?hash('sha256',$uid):null,$clean($d['source']??''),$clean($d['campaign']??'')]);
+if (!in_array('recorded',$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1),true)) {
+    try { $db->exec('ALTER TABLE activity ADD COLUMN recorded INTEGER'); }
+    catch(PDOException $e) {
+        if(!in_array('recorded',$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1),true))throw $e;
+    }
+}
+$now=time();
+$db->prepare('INSERT INTO activity(day,action,world,visitor,source,campaign,recorded) VALUES(?,?,?,?,?,?,?)')
+    ->execute([gmdate('Y-m-d',$now-18000),$a,(int)($d['world']??0),$visitor,$source,$campaign,$now]);
 reply(['ready'=>(bool)$ready,'live'=>$live&&$ready]);

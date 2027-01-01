@@ -62,6 +62,7 @@ set -eu
 cd "$1"
 php_bin=$(command -v php)
 chgrp -R www founders
+runuser -u www -- "$php_bin" founders/admin-init.php
 runuser -u www -- "$php_bin" -r '
 require "founders/vendor/autoload.php";
 $smtp = new PHPMailer\PHPMailer\SMTP();

@@ -350,18 +350,21 @@ async function api(action, data = {}) {
   if (!res.ok) throw Error();
   return res.json();
 }
-function track(action) {
-  if (action === "win") window.humaPixel?.custom("LevelComplete", names[selected]);
-  api(action, {
+function campaignData() {
+  return {
     uid,
     world: selected,
     source: query.get("utm_source"),
     campaign: query.get("utm_campaign"),
-  })
-    .catch(() => {});
+  };
+}
+function track(action) {
+  if (action === "win") window.humaPixel?.custom("LevelComplete", names[selected]);
+  api(action, campaignData()).catch(() => {});
 }
 track("visit");
 async function support() {
+  track("support");
   window.humaPixel?.custom("SupportClick");
   modal(
     "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al completar el pago podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
@@ -405,7 +408,7 @@ async function support() {
     let btn = f.lastChild;
     btn.disabled = true;
     try {
-      let r = await api("pay", Object.fromEntries(new FormData(f)));
+      let r = await api("pay", {...campaignData(), ...Object.fromEntries(new FormData(f))});
       if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
       if (r.live) window.humaPixel?.checkout(r.cents);
       location.assign(r.url);

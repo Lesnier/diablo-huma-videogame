@@ -49,59 +49,6 @@ LOG
   exit 0
 fi
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
-if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
-  [[ -n "${HUMA_PAIR:-}" ]] || exit 1
-  {
-  printf '<?php $addresses=explode(",",base64_decode("%s"));\n' "$(printf '%s' "$HUMA_PAIR" | base64 -w0)"
-  cat <<'RESEND'
-require 'founders/worker.php';
-if (time()>strtotime('2027-01-01 04:00:00 UTC') || count($addresses)!==2 || !filter_var($addresses[1],FILTER_VALIDATE_EMAIL)) exit(1);
-$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
-if (($cfg['HUMA_LIVE']??'')!=='yes' || !str_starts_with(trim($cfg['STRIPE_SECRET']??''),'sk_live_')) exit(1);
-$dir=getenv('HUMA_DATA') ?: ($cfg['HUMA_DATA']??'data');
-$db=new PDO('sqlite:'.$dir.'/huma.sqlite',null,null,[PDO::SQLITE_ATTR_OPEN_FLAGS=>PDO::SQLITE_OPEN_READONLY]);
-$fingerprint='dc520442ff9a853374dc7a9938af3176ebc86a513c9bf730440449674287001c';
-$matches=[];
-foreach($db->query('SELECT c.*,d.name,d.email,d.live,d.cents,f.public_code FROM certificates c
-    JOIN donors d USING(session) JOIN founders f ON f.live=d.live AND f.email=d.email
-    WHERE d.live=1 AND d.cents=200 AND c.sent IS NOT NULL') as $row) {
-    if(hash_equals($fingerprint,hash('sha256',hash('sha256',$row['session']).'|'.strtolower(trim($row['email']))))) $matches[]=$row;
-}
-if(count($matches)!==1) {echo "HumaCheck sin coincidencia unica\n";exit(1);}
-if($matches[0]['email']!==$addresses[0] || $addresses[0]===$addresses[1]) exit(1);
-$matches[]=['name'=>'Leidis','public_code'=>'DEMO5','live'=>0,'issued'=>time(),'session'=>bin2hex(random_bytes(32)),'cents'=>0];
-foreach($matches as $i=>$r){
-$mail=message($r,$addresses[$i],$cfg['SMTP_FROM']??'support@lesinnovations.tech');
-$mail->MessageID='<d9a5'.$i.bin2hex(random_bytes(30)).'@huma.lesinnovations.tech>';
-$mail->isSMTP();
-$mail->Host='127.0.0.1';
-$mail->Port=25;
-$mail->SMTPAutoTLS=false;
-$mail->Timeout=15;
-if(!$mail->preSend() || !str_contains($mail->Body,'tel:+593998826307') || count($mail->getAllRecipientAddresses())!==1) exit(1);
-umask(0077);
-$size=strlen($mail->getSentMIMEMessage());
-if($size>550000 || count($mail->getAttachments())!==2) exit(1);
-if(!@fopen($dir.'/.reenvio-d9a5-'.$i,'x')) exit(1);
-if(!$mail->postSend()) exit(1);
-echo "HumaCheck mensaje $i aceptado por SMTP, $size bytes\n";
-}
-RESEND
-  } | $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0"
-  $transport "$target" 'bash -s' <<'DELIVERY'
-sleep 12
-for log in /var/log/mail.log /var/log/maillog; do
-  [[ -r "$log" ]] || continue
-  tail -n 5000 "$log" | awk '
-  /postfix\/cleanup.*message-id=<d9a5[01][0-9a-f]+@huma\.lesinnovations\.tech>/ {
-    for(i=2;i<=NF;i++) if($i ~ /^message-id=/) ids[$(i-1)]=substr($i,17,1)
-  }
-  /postfix\/smtp\[/ { for(q in ids) if(index($0,q) && match($0,/status=(sent|bounced|deferred)/)) print "HumaCheck Postfix " ids[q] " " substr($0,RSTART,RLENGTH) }'
-  break
-done
-DELIVERY
-  exit 0
-fi
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
 sha256sum founders/{worker.php,codigos.php,certificate.php,correo.php,huma-correo.jpg,huma-certificado.jpg} |
   $transport "$target" "cd '$private' && sha256sum -c -"

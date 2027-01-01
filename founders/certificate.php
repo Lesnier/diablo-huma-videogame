@@ -32,7 +32,7 @@ div,img {position:absolute}
 <div style="width:840pt;height:560pt;background:#132547"></div>
 <div style="top:17pt;left:17pt;width:804pt;height:524pt;border:1pt solid #edb649"></div>
 <div style="top:26pt;left:26pt;width:518pt;height:508pt;background:#fff8e8"></div>
-<div style="left:65pt;top:58pt;font-size:11pt;font-weight:bold;letter-spacing:2pt;color:#a92a49">LES INNOVATIONS{$test}</div>
+<div style="left:65pt;top:58pt;font-size:11pt;font-weight:bold;letter-spacing:2pt;color:#a92a49">Les Innovations{$test}</div>
 <div style="left:62pt;top:91pt;font-size:37pt;font-weight:bold">DIABLO HUMA</div>
 <div style="left:66pt;top:149pt;font-size:12pt;letter-spacing:4pt;color:#9e3642">LOS TRES SOLES</div>
 <div style="left:65pt;top:191pt;width:433pt;border-top:1pt solid #d8ae69"></div>

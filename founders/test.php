@@ -52,4 +52,17 @@ check(str_contains($mail->Body,'No se realizó ningún cobro real'));
 check(str_contains($mail->Body,$codes[0]));
 check(str_contains($mail->getSentMIMEMessage(),'Diablo-Huma-'.$codes[0].'.pdf'));
 check(str_starts_with($mail->getAttachments()[0][0],'%PDF'));
+check(str_contains($mail->Body,'Mónica &amp; José'));
+check(str_contains($mail->AltBody,'No se realizó ningún cobro real'));
+check(str_contains($mail->getSentMIMEMessage(),'multipart/alternative'));
+check(str_contains($mail->getSentMIMEMessage(),'Content-ID: <huma@lesinnovations.tech>'));
+$live = pendingCertificates($db,true,true,'cs_live_2')[0];
+$live['name'] = 'Sol <script>';
+$mail = message($live,'test@example.com','support@lesinnovations.tech');
+check($mail->preSend() && !str_contains($mail->Body,'<script>'));
+check($mail->FromName==='Diablo Huma · Les Innovations');
+foreach ([$mail->Body,$mail->AltBody] as $body) {
+    foreach (['USD 2,00','Les Innovations','https://lesinnovations.tech','+593998826307',$live['public_code']] as $value)
+        check(str_contains($body,$value));
+}
 echo "OK: numeración, reintentos, correo y adjunto PDF\n";

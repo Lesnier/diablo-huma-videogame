@@ -5,6 +5,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 if (PHP_SAPI !== 'cli') exit;
 require __DIR__.'/vendor/autoload.php';
 require __DIR__.'/certificate.php';
+require __DIR__.'/correo.php';
 
 // Cinco posiciones en base 36. Los ceros iniciales forman parte del código.
 function newFounderCode(): string {
@@ -64,23 +65,24 @@ function message(array $row, string $recipient, string $sender): PHPMailer {
     $code = founderCode($row);
     $mail = new PHPMailer(true);
     $mail->CharSet = 'UTF-8';
-    $mail->setFrom($sender,'Diablo Huma · LES Innovations');
+    $mail->setFrom($sender,'Diablo Huma · Les Innovations');
+    $mail->MessageDate = (new DateTimeImmutable('now',new DateTimeZone('America/Guayaquil')))->format(DATE_RFC2822);
     // Responder directamente al remitente de soporte.
     $mail->Hostname = 'huma.lesinnovations.tech';
     $mail->Helo = $mail->Hostname;
     $mail->addAddress($recipient);
     $mail->MessageID = '<'.hash('sha256',$row['session']).'@huma.lesinnovations.tech>';
-    $mail->Subject = $row['live'] ? 'Tu certificado de fundador de Diablo Huma' : 'Diablo Huma · Certificado de prueba';
-    $intro = $row['live']
-        ? 'Gracias por apoyar el desarrollo de Diablo Huma. Te avisaremos cuando esté listo el acceso anticipado.'
-        : 'Este mensaje confirma la prueba de entrega de Diablo Huma. No se realizó ningún cobro real.';
-    $mail->Body = "Hola, ".$row['name'].".\n\n".$intro."\n\nTu certificado está adjunto en formato PDF. Tu código de fundador es ".$code.".\n\nSi tienes preguntas sobre el certificado, responde a este correo.\n\nEquipo de Diablo Huma\nLES Innovations";
+    $mail->Subject = $row['live'] ? '¡Ya eres parte de Diablo Huma! Tu certificado de fundador' : 'Diablo Huma · Certificado de prueba';
+    $mail->isHTML(true);
+    $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
+    [$mail->Body,$mail->AltBody] = founderEmail($row);
     $mail->addStringAttachment(certificate($row),"Diablo-Huma-$code.pdf",'base64','application/pdf');
+    $mail->addEmbeddedImage(__DIR__.'/huma-correo.png','huma@lesinnovations.tech','Diablo-Huma.png');
     return $mail;
 }
 
 function pendingCertificates(PDO $db, bool $live, bool $send, ?string $onlySession = null, int $since = 0): array {
-    $q = $db->prepare('SELECT c.*,d.name,d.email,d.live,f.public_code FROM certificates c
+    $q = $db->prepare('SELECT c.*,d.name,d.email,d.live,d.cents,f.public_code FROM certificates c
         JOIN donors d ON d.session=c.session JOIN founders f ON f.live=d.live AND f.email=d.email
         WHERE d.live=? AND (c.described=0 OR (c.sent IS NULL AND c.issued>=? AND CAST(? AS INTEGER)=1)) AND c.retry<=?
         AND (? IS NULL OR c.session=?) ORDER BY c.retry,c.issued LIMIT 10');

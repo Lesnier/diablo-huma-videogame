@@ -372,6 +372,67 @@ dialog .gold {
   font-size: 20px;
   padding: 10px 18px;
 }
+dialog.founder {
+  width: min(94vw, 550px);
+  max-width: none;
+  padding: 0;
+  border-color: #ffd46a;
+  background: #fffaf0;
+  color: #142748;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  font: 16px/1.38 N, sans-serif;
+}
+.founder #close { z-index: 2; }
+.founder header, .founder footer {
+  background: #142748;
+  color: #ffcd4d;
+  text-align: center;
+}
+.founder header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  padding: 5px 48px 0 10px;
+  border-bottom: 4px solid #ffb733;
+  font: clamp(22px, 6.5vw, 38px) L;
+}
+.founder header img { width: 24%; max-width: 105px; }
+.founder header span { color: #fffaf0; }
+.founder header .subtitle {
+  display: block;
+  font: bold clamp(10px, 2.7vw, 13px) N;
+  letter-spacing: 2px;
+}
+.founder .welcome { padding: 18px clamp(16px, 5vw, 30px); }
+.founder .welcome > strong:not(.thanks) { color: #a32943; }
+.founder h2 { font-size: clamp(23px, 6vw, 30px); margin: 4px 0 10px; line-height: 1.1; outline: none; }
+.founder p { margin: 10px 0; }
+.founder .ticket {
+  text-align: center;
+  color: #853224;
+  font: bold 12px N;
+  letter-spacing: 1.5px;
+  background: #ffedb9;
+  border: 2px dashed #d88b27;
+  border-radius: 14px;
+  padding: 9px;
+}
+.founder .ticket b {
+  display: block;
+  font: bold 29px monospace;
+  color: #142748;
+  letter-spacing: 3px;
+  user-select: all;
+}
+.founder .delivery { text-align: center; font-size: 14px; color: #364868; }
+.founder #receiptAction { max-width: 96%; margin: 14px 0 9px; font-size: clamp(16px, 4.6vw, 20px); touch-action: manipulation; }
+.founder #receiptInfo { font-size: 13px; }
+.founder .invite { border-top: 1px solid #e8d7b3; padding-top: 12px; }
+.founder footer { padding: 12px; font-size: 14px; }
+.founder footer strong { display: block; font-size: 17px; }
+.founder footer a { color: #fffaf0; white-space: nowrap; }
 input {
   user-select: text;
   max-width: 100%;

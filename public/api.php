@@ -86,9 +86,12 @@ if($a==='certificate'){
         $row=downloadRow($db,$token,$live);
         if(empty($row['public_code']))reply(['pending'=>true],202);
     }
-    if(($d['download']??false)!==true)reply(['available'=>true,'live'=>$live]);
-    require_once $lib.'/vendor/autoload.php';
     require_once $lib.'/certificate.php';
+    if(($d['download']??false)!==true){
+        require_once $lib.'/correo.php';
+        reply(['available'=>true,'live'=>$live,'receipt'=>founderCopy($row,true)]);
+    }
+    require_once $lib.'/vendor/autoload.php';
     $pdf=certificate($row);
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="Diablo-Huma.pdf"');

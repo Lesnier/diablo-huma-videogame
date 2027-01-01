@@ -316,8 +316,10 @@ mapa.onpointerup = (e) => {
   if (Math.abs(swipe - e.clientX) > 60) change(Math.sign(swipe - e.clientX));
 };
 function modal(html) {
+  dialog.classList.remove("founder");
   $("article").innerHTML = html;
   dialog.showModal();
+  dialog.scrollTop = 0;
   tone();
 }
 $("#close").onclick = () => dialog.close();
@@ -428,6 +430,42 @@ async function founderReceipt(ref) {
     '<button class="gold" id="receiptAction" hidden></button><p id="receiptInfo"></p>');
   const state = $("#receiptState"), button = $("#receiptAction"), info = $("#receiptInfo");
   const active = () => dialog.open && state.isConnected;
+  function celebrate({live, receipt}) {
+    const article = $("article");
+    const card = document.createElement("div");
+    card.innerHTML = `
+      <header><div>DIABLO <span>HUMA</span><div class="subtitle">✦ LOS TRES SOLES ✦</div></div>
+        <img src="huma.webp" alt=""></header>
+      <div class="welcome">
+        <strong class="hello"></strong>
+        <h2 tabindex="-1"></h2>
+        <strong class="thanks"></strong>
+        <p class="story"></p>
+        <div class="ticket">TU CÓDIGO DE FUNDADOR<b></b></div>
+        <div class="delivery"></div>
+        <p class="guide"></p>
+        <p class="invite"></p>
+        <strong>Equipo de Diablo Huma</strong>
+      </div>
+      <footer><strong>Les Innovations</strong>
+        <a href="https://lesinnovations.tech" target="_blank" rel="noopener noreferrer">lesinnovations.tech</a>
+        · <a href="tel:+593998826307">+593998826307</a></footer>`;
+    card.querySelector(".hello").textContent = "¡Hola, " + receipt.name + "!";
+    card.querySelector("h2").textContent = receipt.title;
+    card.querySelector(".ticket b").textContent = receipt.code;
+    for (const field of ["thanks", "story", "guide", "invite"]) {
+      card.querySelector("." + field).textContent = receipt[field];
+    }
+    if (!live) card.querySelector(".invite").remove();
+    state.textContent = live ? "También te enviaremos el certificado por correo. Si no lo ves, revisa Spam." : "";
+    info.textContent = "Descarga disponible en este navegador durante 48 horas desde el inicio del pago.";
+    card.querySelector(".delivery").append(button, state, info);
+    article.replaceChildren(card);
+    dialog.classList.add("founder");
+    action("Descargar certificado PDF", download);
+    card.querySelector("h2").focus({preventScroll:true});
+    dialog.scrollTop = 0;
+  }
   function action(label, handler) {
     button.textContent = label;
     button.onclick = handler;
@@ -454,7 +492,10 @@ async function founderReceipt(ref) {
     state.textContent = "Preparando tu PDF…";
     try {
       const res = await request(true);
-      if (res.status === 403) { button.hidden = true; return help(); }
+      if (res.status === 403) {
+        if (active()) modal("<h2>Descarga vencida</h2><p>Busca tu certificado en el correo con el que hiciste el aporte. Revisa también Spam.</p>");
+        return;
+      }
       if (!res.ok || !res.headers.get("content-type")?.startsWith("application/pdf")) throw Error();
       const file = await res.blob();
       if (!active()) return;
@@ -481,13 +522,8 @@ async function founderReceipt(ref) {
         if (res.status === 403) return help();
         if (!res.ok) throw Error();
         const result = await res.json();
-        if (result.available) {
-          $("article h2").textContent = result.live ? "¡Ya eres parte de Diablo Huma!" : "Certificado de prueba";
-          state.textContent = result.live ? "Gracias por tu aporte. Tu certificado incluye tu código de fundador." : "Esta muestra no activa beneficios.";
-          info.textContent = "Puedes volver a descargarlo en esta página durante 48 horas desde el inicio del pago." +
-            (result.live ? " También te lo enviaremos por correo. Si no lo ves, revisa Spam." : "");
-          return action("Descargar certificado PDF", download);
-        }
+        if (!active()) return;
+        if (result.available) return celebrate(result);
         await new Promise(resolve => setTimeout(resolve, 2500));
       }
       state.textContent = "Seguimos esperando la confirmación de Stripe.";

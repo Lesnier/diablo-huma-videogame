@@ -23,7 +23,7 @@ function downloadRow(PDO $db, string $token, bool $live): ?array {
     if (!$paid->fetchColumn()) return [];
     $paid->closeCursor();
     if (!in_array('public_code',$db->query('PRAGMA table_info(founders)')->fetchAll(PDO::FETCH_COLUMN,1),true)) return [];
-    $select=$db->prepare('SELECT d.name,d.live,c.issued,f.public_code
+    $select=$db->prepare('SELECT d.name,d.live,d.cents,c.issued,f.public_code
         FROM donors d JOIN certificates c USING(session)
         JOIN founders f ON d.live=f.live AND d.email=f.email WHERE d.session=? AND d.live=?');
     $select->execute([$session,(int)$live]);

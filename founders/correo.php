@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function founderEmail(array $row): array {
+function founderCopy(array $row, bool $inGame = false): array {
     $name = preg_replace('/\s+/u',' ',trim($row['name']));
     $code = founderCode($row);
     $title = $row['live'] ? '¡Ya eres parte de la comunidad fundadora!' : 'Certificado de prueba';
@@ -9,10 +9,19 @@ function founderEmail(array $row): array {
         ? '¡Gracias por tu aporte de USD '.number_format($row['cents']/100,2,',','.').'!'
         : 'No se realizó ningún cobro real. Este certificado es de prueba.';
     $story = 'Imagina que alguien al otro lado del mundo descubre el Quilotoa por primera vez jugando Diablo Huma. Cuando eso pase, podrás decir «¡Yo ayudé a crear este juego!».';
-    $invite = '¿Qué rincón del Ecuador te gustaría explorar en el próximo nivel? Responde a este correo y cuéntanos. ¡Queremos diseñarlo con nuestra comunidad!';
+    $invite = '¿Qué rincón del Ecuador te gustaría explorar en el próximo nivel? '.
+        ($inGame ? 'Cuéntanos en respuesta al correo de tu certificado.' : 'Responde a este correo y cuéntanos.').
+        ' ¡Queremos diseñarlo con nuestra comunidad!';
     $guide = $row['live']
-        ? 'Guarda el certificado PDF adjunto. Cuando lancemos el juego, ingresa este código para activar tus beneficios de fundador. Te avisaremos por correo cuando se abra el acceso anticipado.'
-        : 'El PDF adjunto es una muestra. Este código de prueba no activa beneficios.';
+        ? ($inGame ? 'Guarda tu PDF.' : 'Guarda el certificado PDF adjunto.').
+          ' Cuando lancemos el juego, ingresa este código para activar tus beneficios de fundador. Te avisaremos por correo cuando se abra el acceso anticipado.'
+        : 'El PDF es una muestra. Este código de prueba no activa beneficios.';
+    return compact('name','code','title','thanks','story','guide','invite');
+}
+
+function founderEmail(array $row): array {
+    ['name'=>$name,'code'=>$code,'title'=>$title,'thanks'=>$thanks,'story'=>$story,
+     'guide'=>$guide,'invite'=>$invite] = founderCopy($row);
     $text = "¡Hola, $name!\n\n$title\n$thanks\n\n$story\n\nTu código de fundador es $code.\n$guide\n\n$invite\n\nEquipo de Diablo Huma\nLes Innovations\nhttps://lesinnovations.tech\n+593998826307";
     $name = htmlspecialchars($name,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $code = htmlspecialchars($code,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');

@@ -550,17 +550,43 @@ aside {
   #touch {
     display: block;
   }
+  #hud:not([hidden]) ~ nav {
+    gap: 6px;
+    align-items: center;
+  }
   #hud:not([hidden]) ~ nav #support {
-    display: none;
+    order: -1;
+    font-size: 14px;
+    padding: 0 9px;
+    min-height: 38px;
+    white-space: nowrap;
+  }
+  #hud:not([hidden]) ~ nav :is(#help, #sound) {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 15px;
+  }
+  #hud:not([hidden]) ~ nav #sound:not(:has(svg)) {
+    font-size: 0;
+  }
+  #hud:not([hidden]) ~ nav #sound:not(:has(svg))::before {
+    content: "♫";
+    font-size: 16px;
   }
   #mission {
     top: 15vh;
     font-size: 13px;
     max-width: 58vw;
   }
+  #home {
+    font-size: 16px;
+    width: 100px;
+    padding-inline: 6px;
+  }
   #score {
-    top: 4vh;
-    left: 30vw;
+    top: 3.8vh;
+    left: calc(3vw + 107px);
     font-size: 14px;
   }
 }
@@ -623,14 +649,6 @@ aside {
   }
   #hero {
     bottom: -12vh;
-  }
-  #score {
-    left: 19vw;
-  }
-  #mission {
-    top: 3vh;
-    left: 58%;
-    max-width: 38vw;
   }
   #actions button {
     font-size: 16px;
@@ -713,10 +731,14 @@ button:disabled {
 @media (max-width: 600px) {
   #home {
     font-size: 15px;
-    padding: 0.48em 0.76em;
+    width: 80px;
+    padding: 0.48em 5px;
   }
   #score {
-    left: calc(3vw + 99px);
+    left: calc(3vw + 87px);
+    max-width: calc(94vw - 255px);
+    padding-inline: 6px;
+    letter-spacing: -.3px;
     font-size: 13px;
   }
   #fps {
@@ -725,6 +747,17 @@ button:disabled {
   }
 }
 
+@media (max-width: 380px) {
+  #score { left: 3vw; top: calc(3.8vh + 46px); max-width: none; }
+  #mission { top: max(15vh, calc(3.8vh + 90px)); }
+  #fps { top: calc(3.8vh + 46px); left: auto; right: 3vw; }
+}
+@media (max-height: 540px) and (min-width: 381px) and (max-width: 760px) {
+  #mission { top: calc(3.8vh + 48px); left: 50%; max-width: 65vw; }
+}
+@media (max-height: 540px) and (min-width: 761px) {
+  #mission { top: 3vh; left: 56%; max-width: min(38vw, 94vw - 540px); }
+}
 #hud.fiesta #tips { display:none; }
 @media(min-aspect-ratio: 4/5) {
   #hud.fiesta #mission {

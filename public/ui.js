@@ -350,7 +350,7 @@ function track(action) {
 track("visit");
 async function support() {
   modal(
-    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al volver de Stripe podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
+    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al completar el pago podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
         .map(
           (n) =>
@@ -419,7 +419,7 @@ async function support() {
     '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre">' +
     '<input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado">' +
     '<label><input type="checkbox" required> Acepto que guarden mi nombre y correo para gestionar mi aporte y enviarme el certificado y la invitación. Para modificar o eliminar mis datos, puedo escribir a <a></a>. Stripe procesa el pago.</label>' +
-    '<button type="submit" class="pink">' + (status.live ? "Aportar con Stripe" : "Probar Stripe") + "</button>");
+    '<button type="submit" class="pink">' + (status.live ? "Realizar aporte" : "Realizar aporte de prueba") + "</button>");
   const contact = f.querySelector("a");
   contact.textContent = campaña.contacto;
   contact.href = "mailto:" + campaña.contacto;

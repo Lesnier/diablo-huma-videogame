@@ -48,6 +48,31 @@ LOG
   $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" < deploy/comprobar.php
   exit 0
 fi
+if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
+  [[ -n "${HUMA_PREVIEW:-}" ]] || exit 1
+  {
+    printf '<?php $to=base64_decode("%s");\n' "$(printf '%s' "$HUMA_PREVIEW" | base64 -w0)"
+    cat <<'PREVIEW'
+require 'founders/worker.php';
+if (!filter_var($to,FILTER_VALIDATE_EMAIL) || time()>strtotime('2027-01-01 03:15 UTC')) exit(1);
+$row=['name'=>'Leidis','public_code'=>'DEMO5','live'=>0,'issued'=>time(),'session'=>bin2hex(random_bytes(32)),'cents'=>0];
+$mail=message($row,$to,'support@lesinnovations.tech');
+$mail->isSMTP();
+$mail->Host='127.0.0.1';
+$mail->Port=25;
+$mail->SMTPAutoTLS=false;
+$mail->Timeout=15;
+if (!$mail->preSend() || count($mail->getAllRecipientAddresses())!==1 || !str_contains($mail->Body,'No se realizó ningún cobro real')) exit(1);
+$cfg=parse_ini_file('.env',false,INI_SCANNER_RAW);
+$dir=getenv('HUMA_DATA') ?: ($cfg['HUMA_DATA']??'data');
+umask(0077);
+if (!@fopen($dir.'/.preview-9c12','x')) exit(1);
+if (!$mail->postSend()) exit(1);
+echo "HumaCheck muestra aceptada por SMTP\n";
+PREVIEW
+  } | $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0"
+  exit 0
+fi
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
 rsync -rtz --perms --chmod=F640 -e "$transport" public/huma.png "$target:$private/founders/"

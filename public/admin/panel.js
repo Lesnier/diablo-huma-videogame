@@ -152,7 +152,7 @@ function hidePanel() {
   el("dashboard").hidden=true;
   el("access").hidden=false;
   previous="";
-  for(const id of ["numbers","chart","daily","journey","ranking","campaigns","payments","rates","updated"]) el(id).replaceChildren();
+  for(const id of ["numbers","chart","daily","journey","origins","ranking","campaigns","payments","rates","updated"]) el(id).replaceChildren();
 }
 async function refresh() {
   clearTimeout(timer);

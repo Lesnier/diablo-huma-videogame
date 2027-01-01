@@ -29,3 +29,47 @@ if ($db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='certifi
     }
 }
 if (!$found) echo "HumaCheck sin aportes reales de USD 2 registrados en 24 horas\n";
+
+function stripeRead(string $path, string $key): array {
+    $ch = curl_init('https://api.stripe.com/v1/'.$path);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>15, CURLOPT_USERPWD=>$key.':']);
+    $result = json_decode((string)curl_exec($ch), true);
+    $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($status !== 200 || !isset($result['data'])) {
+        echo "HumaCheck consulta Stripe no disponible HTTP $status\n";
+        return [];
+    }
+    return $result;
+}
+$key = trim($env['STRIPE_SECRET']??'');
+if (!str_starts_with($key,'sk_live_') || ($env['HUMA_LIVE']??'')!=='yes') exit(1);
+$hooks = stripeRead('webhook_endpoints?limit=100',$key);
+if ($hooks) {
+    $matched = false;
+    foreach ($hooks['data'] as $hook) {
+        if ($hook['url'] !== 'https://huma.lesinnovations.tech/api.php?a=hook') continue;
+        $matched = true;
+        $events = $hook['enabled_events'];
+        printf("HumaCheck destino de produccion activo=%s, Checkout completado habilitado=%s\n",
+            $hook['status']==='enabled'?'si':'no',
+            array_intersect(['*','checkout.session.completed'],$events)?'si':'no');
+    }
+    if (!$matched) echo "HumaCheck destino exacto ausente en pagina de endpoints\n";
+}
+$sessions = stripeRead('checkout/sessions?'.http_build_query(['created'=>['gte'=>time()-86400],'limit'=>100]),$key);
+if ($sessions) {
+    $pending = 0;
+    $lookup = $db->prepare('SELECT 1 FROM donors WHERE session=?');
+    foreach ($sessions['data'] as $s) {
+        if (!$s['livemode'] || $s['mode']!=='payment' || $s['status']!=='complete' ||
+            $s['payment_status']!=='paid' || $s['currency']!=='usd' || $s['amount_total']!==200 ||
+            ($s['metadata']['game']??'')!=='huma-v1') continue;
+        $lookup->execute([$s['id']]);
+        if ($lookup->fetchColumn()) continue;
+        $pending++;
+        $email = trim($s['customer_details']['email']??'');
+        printf("HumaCheck pago confirmado sin registro, correo valido y coincide con formulario=%s\n",
+            filter_var($email,FILTER_VALIDATE_EMAIL) && !strcasecmp($email,trim($s['customer_email']??''))?'si':'no');
+    }
+    echo "HumaCheck pendientes en Stripe: $pending\n";
+}

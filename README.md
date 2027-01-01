@@ -35,7 +35,7 @@ Para verificar SSH_KNOWN_HOSTS, consulta la clave pública del host desde la con
 
 ## Panel privado
 
-Abre `https://huma.lesinnovations.tech/admin/` por HTTPS. En el primer despliegue el VPS crea `admin-inicial.txt` dentro de la carpeta privada de datos (por defecto `/www/wwwroot/huma.lesinnovations.tech-private/data/`). Lee el código en aaPanel y úsalo con el usuario `admin` para definir tu contraseña de 12 a 72 bytes. El código se consume al activar la cuenta. No lo copies en GitHub. La sesión dura hasta 8 horas. Tras seis intentos fallidos espera 10 minutos.
+En producción se publica el panel únicamente en la ruta indicada por el secreto de despliegue `HUMA_PANEL_PATH` (un segmento de 8 a 48 caracteres). Ábrela por HTTPS con barra final. La ruta local de desarrollo es `/admin/`. En el primer despliegue el VPS crea `admin-inicial.txt` dentro de la carpeta privada de datos (por defecto `/www/wwwroot/huma.lesinnovations.tech-private/data/`). Lee el código en aaPanel y úsalo con el usuario `admin` para definir tu contraseña de 12 a 72 bytes. El código se consume al activar la cuenta. No lo copies en GitHub. La sesión dura hasta 8 horas. Tras seis intentos fallidos espera 10 minutos.
 
 El panel consulta estadísticas agregadas cada 10 segundos con la pestaña visible. El historial antiguo está agrupado en días UTC. Las visitas nuevas se agrupan según la hora de Quito. Los aportes se cuentan por fecha de confirmación y se vinculan al origen y la campaña UTM presentes al iniciar Stripe. Los pagos anteriores sin esa relación aparecen sin atribución. La conversión se calcula por navegador, con visitas y acciones dentro del período elegido. Los pagos de prueba no se contabilizan.
 

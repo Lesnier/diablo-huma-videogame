@@ -48,6 +48,7 @@ LOG
   $transport "$target" "cd '$private' && runuser -u www -- php -d display_errors=0" < deploy/comprobar.php
   exit 0
 fi
+[[ "${HUMA_PANEL_PATH:-}" =~ ^[a-zA-Z0-9_-]{8,48}$ ]] || fail 'Revisa HUMA_PANEL_PATH.'
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
 sha256sum founders/{worker.php,codigos.php,certificate.php,correo.php,huma-correo.jpg,huma-certificado.jpg} |
@@ -76,8 +77,27 @@ chmod 644 /etc/cron.d/diablo-huma-founders
 INSTALL
 # No se borran archivos de aaPanel ni se sincronizan datos del VPS.
 rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
-  --delay-updates --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
+  --delay-updates --exclude='/admin/' --exclude='.*' --exclude='*.sqlite*' --exclude='*.pem' \
   -e "$transport" public/ "$target:$site/"
+rsync -rtz --no-owner --no-group --omit-dir-times --chmod=F644,D755 --perms \
+  --delay-updates -e "$transport" public/admin/{index.html,panel.css,panel.js,api.php,metrics.php} "$target:$site/$HUMA_PANEL_PATH/"
+panel="https://$SITE_DOMAIN/$HUMA_PANEL_PATH/"
+curl -fsS --max-time 20 "$panel" | grep -q 'id="login"' || fail 'No se pudo abrir el panel.'
+status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'X-Huma-Admin: 1' -H 'Content-Type: application/json' -d '{"action":"stats"}' "${panel}api.php")
+[[ "$status" == 401 ]] || fail 'Comprueba la autenticación del panel.'
+# Retirar la instalación anterior sin redirigir a la ruta privada ni tocar la base de datos.
+$transport "$target" "bash -s -- '$site' '$private'" <<'MIGRATE'
+set -eu
+old="$1/admin"
+if [[ -d "$old" ]]; then
+  [[ ! -L "$old" && -f "$old/index.html" && -f "$old/api.php" ]]
+  grep -q 'id="login"' "$old/index.html"
+  grep -q 'HumaPanel' "$old/api.php"
+  [[ -z "$(find "$old" -mindepth 1 -maxdepth 1 ! -name index.html ! -name panel.css ! -name panel.js ! -name api.php ! -name metrics.php -print -quit)" ]]
+  backup=$(mktemp -d "$2/panel-anterior.XXXXXXXX")
+  mv -- "$old" "$backup/"
+fi
+MIGRATE
 rsync -rtz --perms --chmod=F640 -e "$transport" informe.php .env.example "$target:$private/"
 unset SSH_PASSWORD SSH_ASKPASS SSH_ASKPASS_REQUIRE DISPLAY
 curl --fail --silent --show-error --retry 2 --max-time 20 "https://$SITE_DOMAIN/index.html" | grep -i '<canvas\|<title' >/dev/null

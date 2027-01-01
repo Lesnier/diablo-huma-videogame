@@ -34,14 +34,15 @@ umask(0077);
 session_name('HumaPanel');
 if (!isset($_COOKIE['HumaPanel']) && ($input['action']??'')!=='login') respond(401);
 session_save_path($dir);
-session_set_cookie_params(['lifetime'=>0,'path'=>'/admin/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+$cookiePath='/'.basename(__DIR__).'/';
+session_set_cookie_params(['lifetime'=>0,'path'=>$cookiePath,'secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
 if (!session_start(['use_strict_mode'=>1,'use_only_cookies'=>1,'gc_maxlifetime'=>28800])) respond(503);
 $now=time();
 $op=$input['action']??'';
 if ($op==='logout') {
     $_SESSION=[];
     session_destroy();
-    setcookie('HumaPanel','',['expires'=>1,'path'=>'/admin/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+    setcookie('HumaPanel','',['expires'=>1,'path'=>$cookiePath,'secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
     respond(200,['ok'=>true]);
 }
 $signature=hash('sha256',$hash);

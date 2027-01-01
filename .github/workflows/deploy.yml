@@ -56,6 +56,7 @@ jobs:
       - name: Publicar en aaPanel por SSH
         env:
           HUMA_CHECK_ONLY: ${{ inputs.solo_diagnostico }}
+          HUMA_PANEL_PATH: ${{ secrets.HUMA_PANEL_PATH }}
           DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED || secrets.DEPLOY_ENABLED }}
           HUMA_TEST_EMAIL: ${{ secrets.HUMA_TEST_EMAIL }}
           HUMA_TEST_SINCE: ${{ vars.HUMA_TEST_SINCE }}

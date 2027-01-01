@@ -17,7 +17,7 @@ function recordContribution(PDO $db, array $s, int $paidAt): void {
         if ($insert->rowCount()) {
             $db->exec('CREATE TABLE IF NOT EXISTS founders(
                 live INTEGER NOT NULL, email TEXT NOT NULL, number INTEGER NOT NULL,
-                PRIMARY KEY(live,email), UNIQUE(live,number));
+                public_code TEXT UNIQUE, PRIMARY KEY(live,email), UNIQUE(live,number));
                 CREATE TABLE IF NOT EXISTS certificates(
                 session TEXT PRIMARY KEY, issued INTEGER NOT NULL, intent TEXT,
                 described INTEGER DEFAULT 0, sent INTEGER, attempts INTEGER DEFAULT 0,

@@ -63,27 +63,59 @@ if($a==='status'){
     $count=$db->query("SELECT COUNT(DISTINCT lower(trim(email))) FROM donors WHERE live=1 AND trim(email)<>''")->fetchColumn();
     reply(['ready'=>(bool)$ready,'live'=>$live&&$ready,'supporters'=>(int)$count]);
 }
-if(!in_array($a,['visit','play','win','retry','pay'],true))reply([],404);
+if(!in_array($a,['visit','play','win','retry','pay','certificate'],true))reply([],404);
 $minute=intdiv(time(),60);
-$id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.($a==='pay'?'p':'v'));
+$id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.(in_array($a,['pay','certificate'],true)?$a:'v'));
 $db->exec('DELETE FROM throttle WHERE expires < '.time());
 $db->prepare('INSERT INTO throttle VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1')->execute([$id,time()+90]);
 $q=$db->prepare('SELECT n FROM throttle WHERE id=?');$q->execute([$id]);
 if($q->fetchColumn()>($a==='pay'?10:240))reply([],429);
+if($a==='certificate'){
+    $ref=$d['ref']??'';
+    if(!is_string($ref)||!preg_match('/^[a-f0-9]{24}$/D',$ref))reply([],403);
+    $token=$_COOKIE['__Host-huma-'.$ref]??'';
+    if(!is_string($token)||!$token)reply([],403);
+    require_once __DIR__.'/descargas.php';
+    $row=downloadRow($db,$token,$live);
+    if($row===null)reply([],403);
+    if(!$row)reply(['pending'=>true],202);
+    $lib=basename(__DIR__)==='public'?dirname(__DIR__).'/founders':$private.'/founders';
+    if(empty($row['public_code'])){
+        require_once $lib.'/codigos.php';
+        assignCodes($db);
+        $row=downloadRow($db,$token,$live);
+        if(empty($row['public_code']))reply(['pending'=>true],202);
+    }
+    if(($d['download']??false)!==true)reply(['available'=>true,'live'=>$live]);
+    require_once $lib.'/vendor/autoload.php';
+    require_once $lib.'/certificate.php';
+    $pdf=certificate($row);
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="Diablo-Huma.pdf"');
+    header('X-Content-Type-Options: nosniff');
+    echo $pdf;
+    exit;
+}
 if($a==='pay'){
     if(!$ready)reply([],503);
     $n=trim((string)($d['nombre']??''));$email=trim((string)($d['correo']??''));$amount=(string)($d['amount']??'');
     if(!preg_match('/^\d{1,5}(\.\d{1,2})?$/D',$amount)||!filter_var($email,FILTER_VALIDATE_EMAIL)||$n===''||strlen($n)>180)reply([],422);
     $cents=(int)round(100*(float)$amount);
     if($cents<100||$cents>1000000)reply([],422);
+    $ref=bin2hex(random_bytes(12));
     $curl=curl_init('https://api.stripe.com/v1/checkout/sessions');
     curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15,CURLOPT_USERPWD=>$key.':',
         CURLOPT_POSTFIELDS=>http_build_query(['mode'=>'payment','customer_email'=>$email,'metadata'=>['game'=>'huma-v1','nombre'=>$n],
         'payment_intent_data'=>['description'=>'DIABLO HUMA | Aporte al desarrollo','metadata'=>['game'=>'huma-v1']],
-        'success_url'=>$url.'/?pago=ok','cancel_url'=>$url.'/?pago=volver',
+        'success_url'=>$url.'/?pago=ok&ref='.$ref,'cancel_url'=>$url.'/?pago=volver',
         'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>'usd','unit_amount'=>$cents,'product_data'=>['name'=>'Diablo Huma · Aporte al desarrollo']]]]])]);
     $result=json_decode((string)curl_exec($curl),true);
-    if(empty($result['url']))reply([],502);
+    if(empty($result['url'])||empty($result['id']))reply([],502);
+    require_once __DIR__.'/descargas.php';
+    $token=bin2hex(random_bytes(32));
+    bindCheckout($db,$result['id'],$token);
+    setcookie('__Host-huma-'.$ref,$token,['expires'=>time()+172800,'secure'=>true,
+        'path'=>'/','httponly'=>true,'samesite'=>'Lax']);
     reply(['url'=>$result['url']]);
 }
 $clean=fn($s)=>substr(preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$s),0,64);

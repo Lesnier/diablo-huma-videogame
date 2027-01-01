@@ -8,9 +8,9 @@ function founderCode(array $row): string {
 }
 
 function certificate(array $row): string {
-    $pdf = new Dompdf(['isRemoteEnabled'=>false,'isPhpEnabled'=>false,'chroot'=>__DIR__]);
+    $pdf = new Dompdf(['isRemoteEnabled'=>false,'isPhpEnabled'=>false,'isFontSubsettingEnabled'=>true,'chroot'=>__DIR__]);
     $pdf->setPaper([0,0,840,560]);
-    $path = is_file(__DIR__.'/huma.png') ? __DIR__.'/huma.png' : dirname(__DIR__).'/public/huma.png';
+    $path = __DIR__.'/huma-certificado.jpg';
     $hero = base64_encode(file_get_contents($path));
     $code = founderCode($row);
     $raw = preg_replace('/\s+/u',' ',trim($row['name']));
@@ -42,8 +42,7 @@ div,img {position:absolute}
 <div style="left:65pt;top:431pt;width:433pt;border-top:1pt solid #d8ae69"></div>
 <div style="left:65pt;top:455pt;font-size:12pt;font-weight:bold">{$day}</div>
 <div style="left:65pt;top:481pt;font-size:10pt">huma.lesinnovations.tech</div>
-<div style="left:567pt;top:119pt;width:227pt;height:227pt;border-radius:50%;background:#f5ac34"></div>
-<img style="left:542pt;top:49pt;width:268pt" src="data:image/png;base64,{$hero}">
+<img style="left:546pt;top:44pt;width:270pt;height:370pt" src="data:image/jpeg;base64,{$hero}">
 <div style="left:544pt;top:440pt;width:268pt;text-align:center;color:#ffcc65;letter-spacing:2pt;font-size:10pt">CÓDIGO DE FUNDADOR</div>
 <div style="left:544pt;top:459pt;width:268pt;text-align:center;color:#fff8e8;font-size:{$codeSize}pt;font-weight:bold">{$code}</div>
 </body></html>

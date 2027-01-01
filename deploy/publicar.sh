@@ -50,8 +50,7 @@ LOG
 fi
 # Instalar el generador fuera de la raíz web y ejecutarlo con la cuenta de PHP.
 rsync -rtz --perms --chmod=D750,F640 --exclude='test.php' -e "$transport" founders/ "$target:$private/founders/"
-rsync -rtz --perms --chmod=F640 -e "$transport" public/huma.png "$target:$private/founders/"
-sha256sum founders/{worker.php,certificate.php,correo.php,huma-correo.png} |
+sha256sum founders/{worker.php,codigos.php,certificate.php,correo.php,huma-correo.jpg,huma-certificado.jpg} |
   $transport "$target" "cd '$private' && sha256sum -c -"
 if [[ -n "${HUMA_TEST_EMAIL:-}" ]]; then
   [[ "$HUMA_TEST_EMAIL" =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+$ && "$HUMA_TEST_SINCE" =~ ^[0-9]{10}$ ]] || fail 'Revisa el buzón y la fecha inicial de Sandbox.'

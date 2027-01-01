@@ -26,6 +26,7 @@ jobs:
       - name: Comprobar PHP y JavaScript
         run: |
           php -l public/api.php
+          php -l public/descargas.php
           php -l informe.php
           php -l deploy/comprobar.php
           for js in public/*.js; do node --check "$js"; done

@@ -348,7 +348,7 @@ function track(action) {
 track("visit");
 async function support() {
   modal(
-    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Con tu aporte recibirás por correo un certificado con tu código de fundador y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
+    "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al volver de Stripe podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
       campaña.montos
         .map(
           (n) =>
@@ -358,6 +358,14 @@ async function support() {
       '<input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside role="status">Consultando disponibilidad…</aside></form>',
   );
   const f = $("article form");
+  if (query.get("pago") === "ok" && /^[a-f0-9]{24}$/.test(query.get("ref") || "")) {
+    const receipt = document.createElement("button");
+    receipt.type = "button";
+    receipt.className = "gold";
+    receipt.textContent = "Ver mi certificado";
+    receipt.onclick = () => founderReceipt(query.get("ref"));
+    $("article h2").after(receipt);
+  }
   const community = $("#community");
   const note = f.querySelector("aside");
   let ready = false;
@@ -415,14 +423,84 @@ async function support() {
   contact.href = "mailto:" + campaña.contacto;
 }
 $("#support").onclick = support;
-if (query.has("pago"))
-  modal(
-    "<h2>" +
-      (query.get("pago") === "volver"
-        ? "Aporte cancelado"
-        : "¡Gracias por volver!") +
-      "</h2><p>Solo los pagos confirmados por Stripe se añaden a la campaña y a la lista de acceso anticipado.</p>",
-  );
+async function founderReceipt(ref) {
+  modal('<h2>Tu certificado</h2><p role="status" id="receiptState"></p>' +
+    '<button class="gold" id="receiptAction" hidden></button><p id="receiptInfo"></p>');
+  const state = $("#receiptState"), button = $("#receiptAction"), info = $("#receiptInfo");
+  const active = () => dialog.open && state.isConnected;
+  function action(label, handler) {
+    button.textContent = label;
+    button.onclick = handler;
+    button.disabled = false;
+    button.hidden = false;
+  }
+  function help() {
+    state.textContent = "No pudimos verificar la descarga en este navegador.";
+    info.textContent = "Vuelve desde el navegador donde iniciaste el aporte. Si ya pagaste, revisa tu correo y la carpeta de spam. No repitas el pago.";
+  }
+  if (!/^[a-f0-9]{24}$/.test(ref || "")) return help();
+  async function request(download) {
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      return await fetch(campaña.api + "?a=certificate", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ref,download}), signal: ctrl.signal, cache: "no-store"
+      });
+    } finally { clearTimeout(timeout); }
+  }
+  async function download() {
+    button.disabled = true;
+    state.textContent = "Preparando tu PDF…";
+    try {
+      const res = await request(true);
+      if (res.status === 403) { button.hidden = true; return help(); }
+      if (!res.ok || !res.headers.get("content-type")?.startsWith("application/pdf")) throw Error();
+      const file = await res.blob();
+      if (!active()) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "Diablo-Huma.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      state.textContent = "¡Tu certificado está listo! Guarda el PDF con tu código de fundador.";
+    } catch {
+      state.textContent = "No se pudo descargar el PDF. Intenta de nuevo sin repetir el pago.";
+    } finally { button.disabled = false; }
+  }
+  async function check() {
+    button.hidden = true;
+    state.textContent = "Estamos confirmando tu aporte con Stripe…";
+    info.textContent = "Esto puede tardar unos segundos. No repitas el pago.";
+    try {
+      for (let n = 0; n < 16 && active(); n++) {
+        const res = await request(false);
+        if (!active()) return;
+        if (res.status === 403) return help();
+        if (!res.ok) throw Error();
+        const result = await res.json();
+        if (result.available) {
+          $("article h2").textContent = result.live ? "¡Ya eres parte de Diablo Huma!" : "Certificado de prueba";
+          state.textContent = result.live ? "Gracias por tu aporte. Tu certificado incluye tu código de fundador." : "Esta muestra no activa beneficios.";
+          info.textContent = "Puedes volver a descargarlo en esta página durante 48 horas desde el inicio del pago." +
+            (result.live ? " También te lo enviaremos por correo. Si no lo ves, revisa Spam." : "");
+          return action("Descargar certificado PDF", download);
+        }
+        await new Promise(resolve => setTimeout(resolve, 2500));
+      }
+      state.textContent = "Seguimos esperando la confirmación de Stripe.";
+    } catch {
+      state.textContent = "No pudimos consultar el estado del aporte.";
+    }
+    info.textContent = "Si ya pagaste, no repitas el pago. Vuelve a consultar aquí o revisa tu correo.";
+    action("Volver a consultar", check);
+  }
+  await check();
+}
+if (query.get("pago") === "ok") founderReceipt(query.get("ref"));
+else if (query.get("pago") === "volver") modal("<h2>Aporte cancelado</h2><p>Puedes seguir jugando.</p>");
 requestAnimationFrame(() =>
   requestAnimationFrame(() => $("#islas").classList.add("ready")),
 );

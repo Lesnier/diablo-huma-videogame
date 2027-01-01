@@ -3,12 +3,19 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli') exit;
 require __DIR__.'/worker.php';
 require dirname(__DIR__).'/public/fundadores.php';
+require dirname(__DIR__).'/public/descargas.php';
 $db = new PDO('sqlite::memory:');
 $db->exec('CREATE TABLE donors(session TEXT PRIMARY KEY, created INTEGER, name TEXT, email TEXT, cents INTEGER, live INTEGER)');
 function check(bool $ok): void { if(!$ok) throw new Exception('Falló prueba de certificados'); }
 $session=['id'=>'cs_test_1','created'=>time(),'livemode'=>false,'amount_total'=>200,
     'metadata'=>['nombre'=>'Mónica & José'],'customer_details'=>['email'=>'Demo@example.com']];
+$token=bin2hex(random_bytes(32));
+bindCheckout($db,$session['id'],$token);
+check(downloadRow($db,$token,false)===[]);
+check(downloadRow($db,bin2hex(random_bytes(32)),false)===null);
 recordContribution($db,$session,time());
+check(downloadRow($db,$token,true)===[]);
+check(downloadRow($db,$token,false)['public_code']===null);
 recordContribution($db,$session,time());
 $session['id']='cs_test_2';
 $session['customer_details']['email']='demo@example.com';
@@ -24,6 +31,9 @@ check($db->query('SELECT number FROM founders ORDER BY live,number')->fetchAll(P
 assignCodes($db);
 $codes=$db->query('SELECT public_code FROM founders ORDER BY live, number')->fetchAll(PDO::FETCH_COLUMN);
 check(count(array_unique($codes))===3);
+check(downloadRow($db,$token,false)['public_code']===$codes[0]);
+$db->exec('UPDATE download_grants SET expires=0');
+check(downloadRow($db,$token,false)===null);
 foreach ($codes as $code) check(preg_match('/^[A-Z0-9]{5}$/D',$code)===1);
 $db->exec("UPDATE founders SET public_code='TEST-LUNA-AZUL-47' WHERE live=0");
 assignCodes($db);
@@ -61,6 +71,9 @@ $live['name'] = 'Sol <script>';
 $mail = message($live,'test@example.com','support@lesinnovations.tech');
 check($mail->preSend() && !str_contains($mail->Body,'<script>'));
 check($mail->FromName==='Diablo Huma · Les Innovations');
+check(strlen($mail->getAttachments()[0][0])<400000);
+check(strlen($mail->getSentMIMEMessage())<550000);
+check(str_contains($mail->getSentMIMEMessage(),'image/jpeg'));
 foreach ([$mail->Body,$mail->AltBody] as $body) {
     foreach (['USD 2,00','Les Innovations','https://lesinnovations.tech','+593998826307',$live['public_code']] as $value)
         check(str_contains($body,$value));

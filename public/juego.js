@@ -358,7 +358,6 @@ function homeMap() {
   clean();
 }
 $("#home").onclick = homeMap;
-$("#dance").onclick = () => start(selected, true);
 function tree(x, y, z, s) {
   Andes.plant(
     level === 2 ? (y >= 4 ? "nevado" : "pino") : "arbol",
@@ -727,14 +726,14 @@ function finish(won = true) {
       (won ? "Ir al mapa" : "Reintentar") +
       '</button><button class="pink" id="donate">♥ Apoyar</button>',
   );
-  $("#again").onclick = () => (won ? homeMap() : start(level));
+  $("#again").onclick = () => (won ? homeMap() : enterWorld(level));
   $("#donate").onclick = () => {
     homeMap();
     support();
   };
 }
 dialog.onclose = () => {
-  if (phase === "end" && mode !== "map" && !dialog.open) homeMap();
+  if (phase === "end" && mode !== "map" && !dialog.open && loading.hidden) homeMap();
 };
 function startPunch() {
   punchSide = 1 - punchSide;
@@ -782,13 +781,7 @@ function launchJump() {
   }
 }
 function action(k) {
-  if (dialog.open) return;
-  if (mode === "map") {
-    if (k === "ArrowLeft" || k === "KeyA") change(-1);
-    if (k === "ArrowRight" || k === "KeyD") change(1);
-    if (k === "Enter" || k === "Space") start(selected);
-    return;
-  }
+  if (dialog.open || mode === "map" || !loading.hidden) return;
   if (k === "Escape") return $("#help").click();
   if (k === "KeyR") return reset();
   if (k === "KeyC") {
@@ -828,7 +821,7 @@ function action(k) {
   }
 }
 addEventListener("keydown", (e) => {
-  if (dialog.open) return;
+  if (dialog.open || mode === "map" || !loading.hidden) return;
   if (e.code === "Enter" && e.target.tagName === "BUTTON") return;
   if (e.code === "Space" || e.code.startsWith("Arrow") || e.code === "Enter")
     e.preventDefault();
@@ -1252,7 +1245,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   let dt = min(0.1, (t - last) / 1000);
   last = t;
-  if (mode === "map" || dialog.open || document.hidden) {
+  if (mode === "map" || dialog.open || !loading.hidden || document.hidden) {
     fpsSince = t;
     fpsFrames = 0;
     return;

@@ -4,7 +4,15 @@ const Andes = (() => {
     rider = { value: new T.Vector3() },
     cache = {},
     materials = {},
-    tile = new T.TextureLoader().load(atlasAndes);
+    tile = new T.Texture();
+  async function prepare() {
+    if (tile.image) return;
+    const image = new Image();
+    image.src = "terreno.webp";
+    await image.decode();
+    tile.image = image;
+    tile.needsUpdate = true;
+  }
   tile.colorSpace = T.SRGBColorSpace;
   tile.anisotropy = 4;
   let flagsNear,
@@ -1037,6 +1045,7 @@ const Andes = (() => {
     movers = [];
   }
   return {
+    prepare,
     halo,
     init,
     tick,

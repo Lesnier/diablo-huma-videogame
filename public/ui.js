@@ -203,6 +203,53 @@ $("#sound").onclick = () => {
   sound();
   tone();
 };
+const loading = $("#loading");
+const engineReady = new Promise(resolve =>
+  document.addEventListener("DOMContentLoaded", resolve, { once: true })
+);
+// Dos cuadros dan tiempo al navegador para pintar antes del trabajo de WebGL.
+function afterPaint() {
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+async function enterWorld(i, party = false) {
+  if (!loading.hidden) return;
+  loading.hidden = false;
+  const controls = [mapa, hud, $("nav")];
+  for (const el of controls) el.inert = true;
+  $("#loading strong").textContent = party ? "Bailes" : names[i];
+  const status = $("#loading p");
+  status.textContent = "Cargando el mundo…";
+  dialog.close();
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Tiempo de descarga agotado")), 30000);
+    });
+    await Promise.race([engineReady.then(() => Andes.prepare()), timeout]);
+    clearTimeout(timer);
+    status.textContent = "Preparando el escenario…";
+    await afterPaint();
+    start(i, party);
+    if (dialog.open) return;
+    status.textContent = "Dando vida al paisaje…";
+    await afterPaint();
+    Andes.tick(elapsed, pos);
+    renderWorld();
+    await afterPaint();
+    last = performance.now();
+  } catch (err) {
+    console.error("Error al cargar el mundo", err);
+    mode = "map";
+    mapa.hidden = false;
+    hud.hidden = true;
+    setScore(3);
+    modal("<h2>No se pudo cargar el mundo</h2>Revisa tu conexión e inténtalo otra vez. Si continúa, recarga la página.");
+  } finally {
+    clearTimeout(timer);
+    loading.hidden = true;
+    for (const el of controls) el.inert = false;
+  }
+}
 function select(i) {
   selected = (i + 3) % 3;
   $("#pin span").textContent =
@@ -230,7 +277,7 @@ function select(i) {
       (k
         ? "<span>" + names[j] + (save.suns.includes(j) ? " ☀" : "") + "</span>"
         : "");
-    b.onclick = () => (k ? change(k) : start(selected));
+    b.onclick = () => (k ? change(k) : enterWorld(selected));
     $("#dots").innerHTML += '<i class="' + (k ? "" : "on") + '"></i>';
   });
 }
@@ -242,7 +289,18 @@ select(0);
 window.addEventListener("resize", () => select(selected));
 $("#prev").onclick = () => change(-1);
 $("#next").onclick = () => change(1);
-$("#play").onclick = () => start(selected);
+$("#play").onclick = () => enterWorld(selected);
+$("#dance").onclick = () => enterWorld(selected, true);
+addEventListener("keydown", e => {
+  if (mode !== "map" || dialog.open || !loading.hidden || e.repeat) return;
+  if (e.code === "Enter" && e.target.tagName === "BUTTON") return;
+  if (e.code === "ArrowLeft" || e.code === "KeyA") change(-1);
+  if (e.code === "ArrowRight" || e.code === "KeyD") change(1);
+  if (e.code === "Enter" || e.code === "Space") {
+    e.preventDefault();
+    enterWorld(selected);
+  }
+});
 for (let i = 0; i < 32; i++)
   $("#stars").innerHTML +=
     '<i style="top:' +

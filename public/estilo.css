@@ -13,7 +13,7 @@
 }
 body {
   margin: 0;
-  background: #079cfa url(cielo.png) center/cover fixed;
+  background: #079cfa url(cielo.webp) center/cover fixed;
   color: white;
   font: 16px N;
   overflow: hidden;
@@ -146,9 +146,38 @@ small {
   display: block;
   width: 100%;
   height: 100%;
-  background: url(islas.png) var(--pos) center/300% 100% no-repeat;
+  background: url(islas.webp) var(--pos) center/300% 100% no-repeat;
   animation: float 4s infinite ease-in-out alternate;
   filter: drop-shadow(0 18px 13px #0734985c);
+}
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #101f50bd;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  cursor: progress;
+}
+#loading > div {
+  padding: 1rem 2rem;
+  border: 3px solid #ffda54;
+  border-radius: 28px;
+  background: linear-gradient(#a63020, #631732);
+  box-shadow: 0 6px #46142a, 0 12px 34px #15133466;
+}
+#loading span {
+  display: block;
+  color: #ffe05b;
+  font: 64px/1.2 sans-serif;
+  animation: girasol 1.6s linear infinite;
+}
+#loading strong { font: clamp(24px, 5vw, 38px) L, sans-serif; }
+#loading p { margin: .35rem 0 .5rem; }
+@keyframes girasol { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #loading span { animation: none; }
 }
 #islas .side i {
   animation-delay: -2s;

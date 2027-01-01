@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      solo_diagnostico:
+        description: Comprobar aportes recientes de USD 2 sin publicar ni enviar correos
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ jobs:
         run: |
           php -l public/api.php
           php -l informe.php
+          php -l deploy/comprobar.php
           for js in public/*.js; do node --check "$js"; done
           bash -n deploy/publicar.sh
           test -s public/index.html
@@ -46,6 +52,7 @@ jobs:
         run: composer install --working-dir=founders --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist
       - name: Publicar en aaPanel por SSH
         env:
+          HUMA_CHECK_ONLY: ${{ inputs.solo_diagnostico }}
           DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED || secrets.DEPLOY_ENABLED }}
           HUMA_TEST_EMAIL: ${{ secrets.HUMA_TEST_EMAIL }}
           HUMA_TEST_SINCE: ${{ vars.HUMA_TEST_SINCE }}

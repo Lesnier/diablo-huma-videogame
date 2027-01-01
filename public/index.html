@@ -4,9 +4,11 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><title>Diablo Huma · Los tres soles</title
-  ><link rel="stylesheet" href="estilo.css?v=aportes2" /><link
+  ><link rel="preload" as="image" href="islas.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="cielo.webp" />
+  <link rel="stylesheet" href="estilo.css?v=carga1" /><link
     rel="icon"
-    href="huma.png"
+    href="icono.webp"
   />
   <body>
     <main id="mapa">
@@ -24,7 +26,7 @@
         <button class="gold" id="play">▶　JUGAR</button>
         <div id="dots"></div>
       </div>
-      <img id="hero" src="huma.png" alt="Diablo Huma" />
+      <img id="hero" src="huma.webp" decoding="async" alt="Diablo Huma" />
       <button id="dance">♫　Bailes</button>
       <button id="progress" title="Mis soles y habilidades"></button>
     </main>
@@ -56,19 +58,22 @@
       <button id="close" aria-label="Cerrar">×</button>
       <article></article>
     </dialog>
+    <div id="loading" role="status" aria-live="polite" hidden>
+      <div><span aria-hidden="true">☀</span><strong></strong><p></p></div>
+    </div>
     <script src="config.js?v=aportes2"></script>
-    <script src="three.min.js"></script>
     <script src="muestras.js?v=caja1"></script>
-    <script src="ui.js?v=premios1"></script>
-    <script src="modelo.js"></script>
-    <script src="relieve.js"></script><script src="huma.js"></script>
-    <script src="atlas.js"></script>
-    <script src="flora.js"></script>
-    <script src="paisajes.js"></script>
-    <script src="enemigos.js?v=1"></script>
-    <script src="churo.js?v=2"></script>
-    <script src="saltarin.js?v=1"></script>
-    <script src="juego.js?v=premios1"></script>
+    <script src="ui.js?v=carga1"></script>
+    <script defer fetchpriority="low" src="three.min.js"></script>
+    <script defer src="modelo.js"></script>
+    <script defer src="relieve.js"></script>
+    <script defer src="huma.js"></script>
+    <script defer src="flora.js"></script>
+    <script defer src="paisajes.js?v=carga1"></script>
+    <script defer src="enemigos.js?v=1"></script>
+    <script defer src="churo.js?v=2"></script>
+    <script defer src="saltarin.js?v=1"></script>
+    <script defer src="juego.js?v=carga1"></script>
   </body>
 </html>
 

@@ -30,4 +30,18 @@ verify($s['payments']===2 && $s['checkouts']===2 && $s['cents']===700 && $s['fou
 verify($data['worlds'][0]['completions']===1 && $data['worlds'][0]['plays']===2);
 verify($data['campaigns'][0]['cents']===200 && $data['campaigns'][1]['unknown']===1);
 verify(!str_contains(json_encode($data),'secret@example.org'));
+verify($data['supportOrigins']===[]);
+$db->exec("ALTER TABLE activity ADD COLUMN support_ref TEXT;
+    INSERT INTO activity(day,action,visitor,support_ref) VALUES
+    ('2027-01-01','support','a','map:1'),('2027-01-01','support','a','map:2'),
+    ('2027-01-01','support','a','play:3'),('2027-01-01','support','b','play:4'),
+    ('2027-01-01','support','z',NULL),('2026-12-31','support','x','map:5')");
+verify(array_sum(array_column(metrics($db,'1',$now)['supportOrigins'],'converted'))===0);
+$db->exec("ALTER TABLE attribution ADD COLUMN support_ref TEXT;
+    UPDATE attribution SET support_ref='play:3' WHERE session='a';
+    UPDATE attribution SET support_ref='play:4' WHERE session='d';
+    INSERT INTO attribution VALUES('c','b','','',$now,'play:4'),('b','a','','',$now,'play:3')");
+$origins=array_column(metrics($db,'1',$now)['supportOrigins'],null,'origin');
+verify(count($origins)===2 && $origins['map']['visitors']===1 && $origins['map']['converted']===0);
+verify($origins['play']['visitors']===2 && $origins['play']['converted']===1);
 echo "OK métricas, hora de Quito, campañas y pagos reales\n";

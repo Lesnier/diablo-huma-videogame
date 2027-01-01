@@ -7,7 +7,8 @@ function metrics(PDO $db, string $range, int $now): array {
     $has=static fn(string $name)=>(bool)$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='$name'")->fetchColumn();
     $cert=$has('certificates');
     $attr=$has('attribution');
-    $clock=in_array('recorded',$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1),true);
+    $columns=$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1);
+    $clock=in_array('recorded',$columns,true);
     $from=$range==='all'?'1970-01-01':gmdate('Y-m-d',$now-18000-86400*((int)$range-1));
     $start=strtotime($from.' 00:00:00 -0500');
     $rows=static function(string $sql,array $args=[]) use($db): array {
@@ -54,6 +55,19 @@ function metrics(PDO $db, string $range, int $now): array {
         $attr?[$start,$from]:[$from])[0];
     $total+=$rates;
     $total['checkouts']=$attr?$rows('SELECT count(*) n FROM attribution WHERE started>=?',[$start])[0]['n']:0;
+    // Solo un pago real de la misma apertura y navegador convierte ese origen.
+    $origins=[];
+    if(in_array('support_ref',$columns,true)){
+        $linked=$attr && in_array('support_ref',$db->query('PRAGMA table_info(attribution)')->fetchAll(PDO::FETCH_COLUMN,1),true);
+        $confirmed=$linked?'SELECT t.visitor,t.support_ref'.$payment.' AND t.support_ref IS NOT NULL':
+            'SELECT NULL visitor,NULL support_ref WHERE 0';
+        $origins=$rows("WITH confirmed AS ($confirmed)
+            SELECT substr(a.support_ref,1,instr(a.support_ref,':')-1) origin,
+                count(DISTINCT a.visitor) visitors,count(DISTINCT p.visitor) converted
+            FROM activity a LEFT JOIN confirmed p ON p.visitor=a.visitor AND p.support_ref=a.support_ref
+            WHERE a.day>=? AND a.action='support' AND a.support_ref IS NOT NULL AND a.visitor IS NOT NULL
+            GROUP BY origin",$linked?[$start,$from]:[$from]);
+    }
     $group=$attr?"coalesce(t.source,'') source,coalesce(t.campaign,'') campaign,t.session IS NULL unknown":
         "'' source,'' campaign,1 unknown";
     $campaigns=$rows("SELECT source,campaign,unknown,sum(visits) visits,
@@ -64,5 +78,5 @@ function metrics(PDO $db, string $range, int $now): array {
         FROM activity WHERE day>=? UNION ALL SELECT $group,NULL,0,0,0,1,d.cents".$payment."
         ) GROUP BY source,campaign,unknown ORDER BY visits DESC,payments DESC LIMIT 100",[$from,$start]);
     return ['at'=>$now,'today'=>$today,'from'=>$from,'legacy'=>(bool)$legacy,'summary'=>$total,
-        'daily'=>$days,'worlds'=>$worlds,'campaigns'=>$campaigns];
+        'daily'=>$days,'worlds'=>$worlds,'campaigns'=>$campaigns,'supportOrigins'=>$origins];
 }

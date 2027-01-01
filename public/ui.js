@@ -363,8 +363,10 @@ function track(action) {
   api(action, campaignData()).catch(() => {});
 }
 track("visit");
-async function support() {
-  track("support");
+async function support(origin) {
+  // Cada apertura conserva su origen aunque cambie el mundo o haya otra pestaña.
+  const supportRef = origin + ":" + Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+  api("support", {...campaignData(), supportRef}).catch(() => {});
   window.humaPixel?.custom("SupportClick");
   modal(
     "<h2>Apoya a Diablo Huma</h2><p>Tu aporte ayuda a crear nuevos mundos, música y personajes. Al completar el pago podrás descargar tu certificado de fundador. También te lo enviaremos por correo y te invitaremos a jugar entre los primeros.</p><div id=community aria-live=polite hidden></div><p>Elige tu aporte en USD</p><form>" +
@@ -408,7 +410,7 @@ async function support() {
     let btn = f.lastChild;
     btn.disabled = true;
     try {
-      let r = await api("pay", {...campaignData(), ...Object.fromEntries(new FormData(f))});
+      let r = await api("pay", {...campaignData(), supportRef, ...Object.fromEntries(new FormData(f))});
       if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
       if (r.live) window.humaPixel?.checkout(r.cents);
       location.assign(r.url);
@@ -442,7 +444,7 @@ async function support() {
   contact.textContent = campaña.contacto;
   contact.href = "mailto:" + campaña.contacto;
 }
-$("#support").onclick = support;
+$("#support").onclick = () => support(mode === "map" ? "map" : "play");
 async function founderReceipt(ref) {
   modal('<h2>Tu certificado</h2><p role="status" id="receiptState"></p>' +
     '<button class="gold" id="receiptAction" hidden></button><p id="receiptInfo"></p>');

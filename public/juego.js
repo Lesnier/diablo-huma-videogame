@@ -729,7 +729,7 @@ function finish(won = true) {
   $("#again").onclick = () => (won ? homeMap() : enterWorld(level));
   $("#donate").onclick = () => {
     homeMap();
-    support();
+    support("play");
   };
 }
 dialog.onclose = () => {

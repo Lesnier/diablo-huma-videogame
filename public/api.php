@@ -105,6 +105,16 @@ $uid=$clean($d['uid']??'');
 $visitor=$uid?hash('sha256',$uid):null;
 $source=$clean($d['source']??'');
 $campaign=$clean($d['campaign']??'');
+$refClick=$d['supportRef']??null;
+if(!in_array($a,['pay','support'],true)||!is_string($refClick)||
+    !preg_match('/^(map|play):[0-9]{1,10}(-[0-9]{1,10}){3}$/D',$refClick))$refClick=null;
+function ensureColumn(PDO $db,string $table,string $column,string $type):void{
+    $exists=fn()=>in_array($column,$db->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_COLUMN,1),true);
+    if(!$exists()){
+        try { $db->exec("ALTER TABLE $table ADD COLUMN $column $type"); }
+        catch(PDOException $e){ if(!$exists())throw $e; }
+    }
+}
 if($a==='pay'){
     if(!$ready)reply([],503);
     $n=trim((string)($d['nombre']??''));$email=trim((string)($d['correo']??''));$amount=(string)($d['amount']??'');
@@ -128,21 +138,18 @@ if($a==='pay'){
         try {
             $db->exec('CREATE TABLE IF NOT EXISTS attribution(
                 session TEXT PRIMARY KEY, visitor TEXT, source TEXT, campaign TEXT, started INTEGER)');
-            $db->prepare('INSERT OR IGNORE INTO attribution VALUES(?,?,?,?,?)')
-                ->execute([$result['id'],$visitor,$source,$campaign,time()]);
+            ensureColumn($db,'attribution','support_ref','TEXT');
+            $db->prepare('INSERT OR IGNORE INTO attribution(session,visitor,source,campaign,started,support_ref) VALUES(?,?,?,?,?,?)')
+                ->execute([$result['id'],$visitor,$source,$campaign,time(),$refClick]);
         } catch(Throwable $e) { error_log('Huma: atribución no disponible'); }
     }
     setcookie('__Host-huma-'.$ref,$token,['expires'=>time()+172800,'secure'=>true,
         'path'=>'/','httponly'=>true,'samesite'=>'Lax']);
     reply(['url'=>$result['url'],'live'=>$live,'cents'=>$cents]);
 }
-if (!in_array('recorded',$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1),true)) {
-    try { $db->exec('ALTER TABLE activity ADD COLUMN recorded INTEGER'); }
-    catch(PDOException $e) {
-        if(!in_array('recorded',$db->query('PRAGMA table_info(activity)')->fetchAll(PDO::FETCH_COLUMN,1),true))throw $e;
-    }
-}
+ensureColumn($db,'activity','recorded','INTEGER');
+ensureColumn($db,'activity','support_ref','TEXT');
 $now=time();
-$db->prepare('INSERT INTO activity(day,action,world,visitor,source,campaign,recorded) VALUES(?,?,?,?,?,?,?)')
-    ->execute([gmdate('Y-m-d',$now-18000),$a,(int)($d['world']??0),$visitor,$source,$campaign,$now]);
+$db->prepare('INSERT INTO activity(day,action,world,visitor,source,campaign,recorded,support_ref) VALUES(?,?,?,?,?,?,?,?)')
+    ->execute([gmdate('Y-m-d',$now-18000),$a,(int)($d['world']??0),$visitor,$source,$campaign,$now,$refClick]);
 reply(['ready'=>(bool)$ready,'live'=>$live&&$ready]);

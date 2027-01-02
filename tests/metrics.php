@@ -44,4 +44,5 @@ $db->exec("ALTER TABLE attribution ADD COLUMN support_ref TEXT;
 $origins=array_column(metrics($db,'1',$now)['supportOrigins'],null,'origin');
 verify(count($origins)===2 && $origins['map']['visitors']===1 && $origins['map']['converted']===0);
 verify($origins['play']['visitors']===2 && $origins['play']['converted']===1);
+verify($origins['play']['initiated']===2 && $origins['map']['initiated']===0);
 echo "OK métricas, hora de Quito, campañas y pagos reales\n";

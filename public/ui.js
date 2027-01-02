@@ -369,17 +369,16 @@ async function support(origin) {
   api("support", {...campaignData(), supportRef}).catch(() => {});
   window.humaPixel?.custom("SupportClick");
   modal(
-    `<h2>¡Sé parte de Diablo Huma!</h2>
-     <p>Con $2 ya nos ayudas a crear nuevos mundos y personajes inspirados en los paisajes y las leyendas del Ecuador.</p>
+    `<h2>¡Gracias por jugar!</h2>
+     <p>Si disfrutó la demo, compartirla sería de gran ayuda. ¡Se lo agradeceríamos mucho!</p>
+     <button type="button" id="shareGame" class="gold">Compartir el juego</button>
+     <div id="shareResult" role="status"></div>
+     <input id="shareUrl" aria-label="Enlace al juego" hidden readonly>
      <div id="community">
-       <strong>Únete a la comunidad fundadora</strong>
-       <ul>
-         <li>Certificado en PDF descargable y por correo</li>
-         <li>Código único con beneficios al lanzamiento</li>
-         <li>Invitación al acceso anticipado</li>
-       </ul>
+       <strong>El aporte es opcional</strong>
+       <p>Si desea contribuir, recibirá su certificado de fundador, un código con beneficios y una invitación al acceso anticipado.</p>
      </div>
-     <p id="amountTitle">Elige tu aporte en USD</p>
+     <p id="amountTitle">Aporte en USD</p>
      <form><div class="amounts" role="group" aria-labelledby="amountTitle">` +
       campaña.montos
         .map(
@@ -390,6 +389,31 @@ async function support(origin) {
       '</div><input required type="number" name="amount" min="1" max="10000" step=".01" placeholder="Otro monto en USD"><aside role="status">Consultando disponibilidad…</aside></form>',
   );
   const f = $("article form");
+  const share = $("#shareGame"), result = $("#shareResult"), link = $("#shareUrl");
+  // Nunca compartir la referencia del certificado ni los parámetros de campaña.
+  link.value = "https://huma.lesinnovations.tech/";
+  if (!navigator.share) share.textContent = "Copiar enlace del juego";
+  share.onclick = async () => {
+    result.textContent = "";
+    link.hidden = true;
+    if (navigator.share) {
+      try {
+        await navigator.share({title: "Diablo Huma · Los tres soles",
+          text: "¿Jugamos? Explora Ecuador en esta demo gratuita de Diablo Huma.", url: link.value});
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(link.value);
+      result.textContent = "Enlace copiado. ¡Muchas gracias!";
+    } catch {
+      link.hidden = false;
+      link.select();
+      result.textContent = "Puede copiar este enlace para compartirlo.";
+    }
+  };
   if (query.get("pago") === "ok" && /^[a-f0-9]{24}$/.test(query.get("ref") || "")) {
     const receipt = document.createElement("button");
     receipt.type = "button";
@@ -400,32 +424,40 @@ async function support(origin) {
   }
   const note = f.querySelector("aside");
   let ready = false;
+  function updateAmount() {
+    const valid = f.amount.validity.valid;
+    for (const option of f.querySelectorAll("[data-amount]")) {
+      const selected = valid && Number(option.dataset.amount) === f.amount.valueAsNumber;
+      option.classList.toggle("pink", selected);
+      option.setAttribute("aria-pressed", String(selected));
+    }
+    const details = f.querySelector(".supportDetails");
+    if (details && valid) details.hidden = false;
+  }
   f.querySelectorAll("[data-amount]").forEach(
     (b) =>
       (b.onclick = () => {
         f.amount.value = b.dataset.amount;
-        f.querySelectorAll("button[type=button]").forEach((a) =>
-          a.classList.toggle("pink", a === b),
-        );
+        updateAmount();
+        if (ready) f.scrollIntoView({block: "nearest"});
         tone();
       }),
   );
-  f.amount.oninput = () =>
-    f
-      .querySelectorAll("[data-amount]")
-      .forEach((a) => a.classList.remove("pink"));
+  f.amount.oninput = updateAmount;
   f.onsubmit = async (e) => {
     e.preventDefault();
-    if (!ready) return;
-    let btn = f.lastChild;
+    const btn = f.querySelector('[type="submit"]');
+    if (!ready || !btn || btn.disabled) return;
     btn.disabled = true;
+    note.textContent = "Abriendo el pago…";
     try {
       let r = await api("pay", {...campaignData(), supportRef, ...Object.fromEntries(new FormData(f))});
       if (!r.url?.startsWith("https://checkout.stripe.com/")) throw Error();
       if (r.live) window.humaPixel?.checkout(r.cents);
       location.assign(r.url);
     } catch {
-      note.textContent = "No se pudo abrir Stripe. Intenta de nuevo.";
+      note.textContent = "No se pudo abrir el pago. Por favor, inténtelo de nuevo.";
+      note.scrollIntoView({block: "nearest"});
       btn.disabled = false;
     }
   };
@@ -433,15 +465,16 @@ async function support(origin) {
   if (!f.isConnected) return;
   ready = Boolean(status?.ready && campaña.contacto);
   if (!ready) {
-    note.textContent = "Los pagos aún no están disponibles. Escríbenos a " + campaña.contacto + ".";
+    note.textContent = "Los pagos aún no están disponibles. Puede escribirnos a " + campaña.contacto + ".";
     return;
   }
   note.textContent = status.live ? "" : "Modo de prueba. No se cobrará dinero real ni se enviarán certificados a jugadores.";
   f.insertAdjacentHTML("beforeend",
-    '<input required maxlength="90" name="nombre" autocomplete="name" placeholder="Tu nombre">' +
-    '<input required type="email" name="correo" autocomplete="email" placeholder="Correo para acceso anticipado">' +
+    '<div class="supportDetails" hidden><input required maxlength="90" name="nombre" autocomplete="name" placeholder="Nombre para su certificado">' +
+    '<input required type="email" name="correo" autocomplete="email" placeholder="Correo para recibir el certificado">' +
     '<label><input type="checkbox" required> Acepto que guarden mi nombre y correo para gestionar mi aporte y enviarme el certificado y la invitación. Para modificar o eliminar mis datos, puedo escribir a <a></a>. Stripe procesa el pago.</label>' +
-    '<button type="submit" class="pink">' + (status.live ? "♥ Quiero ser fundador" : "Realizar aporte de prueba") + "</button>");
+    '<button type="submit" class="pink">' + (status.live ? "Continuar al pago" : "Realizar aporte de prueba") + "</button></div>");
+  updateAmount();
   const contact = f.querySelector("a");
   contact.textContent = campaña.contacto;
   contact.href = "mailto:" + campaña.contacto;
@@ -562,7 +595,7 @@ async function founderReceipt(ref) {
   await check();
 }
 if (query.get("pago") === "ok") founderReceipt(query.get("ref"));
-else if (query.get("pago") === "volver") modal("<h2>Aporte cancelado</h2><p>Puedes seguir jugando.</p>");
+else if (query.get("pago") === "volver") modal("<h2>Gracias por su tiempo</h2><p>El aporte se canceló. Puede seguir jugando gratis.</p>");
 requestAnimationFrame(() =>
   requestAnimationFrame(() => $("#islas").classList.add("ready")),
 );

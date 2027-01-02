@@ -61,12 +61,15 @@ function metrics(PDO $db, string $range, int $now): array {
         $linked=$attr && in_array('support_ref',$db->query('PRAGMA table_info(attribution)')->fetchAll(PDO::FETCH_COLUMN,1),true);
         $confirmed=$linked?'SELECT t.visitor,t.support_ref'.$payment.' AND t.support_ref IS NOT NULL':
             'SELECT NULL visitor,NULL support_ref WHERE 0';
-        $origins=$rows("WITH confirmed AS ($confirmed)
+        $started=$linked?'SELECT visitor,support_ref FROM attribution WHERE support_ref IS NOT NULL AND started>=?':
+            'SELECT NULL visitor,NULL support_ref WHERE 0';
+        $origins=$rows("WITH confirmed AS ($confirmed), initiated AS ($started)
             SELECT substr(a.support_ref,1,instr(a.support_ref,':')-1) origin,
-                count(DISTINCT a.visitor) visitors,count(DISTINCT p.visitor) converted
+                count(DISTINCT a.visitor) visitors,count(DISTINCT i.visitor) initiated,count(DISTINCT p.visitor) converted
             FROM activity a LEFT JOIN confirmed p ON p.visitor=a.visitor AND p.support_ref=a.support_ref
+            LEFT JOIN initiated i ON i.visitor=a.visitor AND i.support_ref=a.support_ref
             WHERE a.day>=? AND a.action='support' AND a.support_ref IS NOT NULL AND a.visitor IS NOT NULL
-            GROUP BY origin",$linked?[$start,$from]:[$from]);
+            GROUP BY origin",$linked?[$start,$start,$from]:[$from]);
     }
     $group=$attr?"coalesce(t.source,'') source,coalesce(t.campaign,'') campaign,t.session IS NULL unknown":
         "'' source,'' campaign,1 unknown";

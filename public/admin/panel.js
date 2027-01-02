@@ -103,10 +103,10 @@ function render(data) {
   }
   el("rates").replaceChildren(metric(rate(s.starters,s.visitors),"Visitantes que jugaron"),
     metric(rate(s.converted,s.visitors),"Visitantes que aportaron"));
-  table("origins",["Origen","Hicieron clic","Aportaron","Tasa"],
+  table("origins",["Origen","Clics","Iniciaron","Aportaron","Tasa"],
     [["map","Mapa"],["play","Partida"]].map(([key,label])=>{
-      const {visitors=0,converted=0}=data.supportOrigins?.find(row=>row.origin===key) ?? {};
-      return [label,fmt(visitors),fmt(converted),rate(converted,visitors)];
+      const {visitors=0,initiated=0,converted=0}=data.supportOrigins?.find(row=>row.origin===key) ?? {};
+      return [label,fmt(visitors),fmt(initiated),fmt(converted),rate(converted,visitors)];
     }));
   const worlds=["Quilotoa","Pailón del Diablo","Cotopaxi"].map((name,i)=>({
     name,i,players:0,plays:0,wins:0,completions:0,...data.worlds.find(w=>w.world===i)

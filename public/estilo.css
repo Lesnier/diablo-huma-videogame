@@ -412,9 +412,11 @@ dialog button {
   border: 1px solid #ffcf68;
 }
 #community strong { font: clamp(16px, 4.3vw, 19px) L; }
-#community ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 14px; }
-#community li { display: flex; gap: 6px; margin-top: 3px; }
-#community li::before { content: "★"; color: #ac4810; }
+dialog #community p { margin: 5px 0 0; font-size: 15px; }
+#community { margin-top: 16px; }
+dialog #shareGame { width: 100%; margin: 0; font-size: 18px; }
+#shareResult:not(:empty) { margin-top: 10px; font-size: 14px; text-align: center; }
+#shareUrl { user-select: text; }
 #amountTitle { margin: 14px 0 8px; font-family: L; }
 .amounts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 9px; }
 .amounts button { margin: 0; padding: 9px 0; font-size: clamp(15px, 4.2vw, 18px); }

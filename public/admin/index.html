@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Estadísticas · Diablo Huma</title>
   <link rel="icon" href="../icono.webp">
-  <link rel="stylesheet" href="panel.css?v=1">
-  <script defer src="panel.js?v=3"></script>
+  <link rel="stylesheet" href="panel.css?v=2">
+  <script defer src="panel.js?v=4"></script>
 </head>
 <body>
   <main id="access">
@@ -58,6 +58,11 @@
         <p>Se cuenta cada navegador una vez por origen. Partida incluye el final del nivel. Si alguien abre ambos botones, solo se acredita el aporte al formulario que usó para pagar.</p>
         <p>Solo se incluyen clics con origen registrado y pagos reales confirmados en el período. Los clics anteriores siguen en el total general.</p>
       </section>
+      <section><h2>Enlaces compartidos</h2>
+        <div id="sharing" class="totals"></div>
+        <p>Cada navegador cuenta una vez por columna en el período. «Compartieron» indica que el dispositivo completó la acción de compartir. Copiar el enlace se mide por separado. Ninguna acción confirma la entrega.</p>
+        <p>Las llegadas y partidas se atribuyen a los enlaces generados por el botón del juego desde esta actualización.</p>
+      </section>
       <section id="worlds"><h2>Mundos más jugados</h2>
         <p>Porcentaje de jugadores de cada mundo que lo completaron al menos una vez en el período.</p>
         <div id="ranking"></div>
@@ -66,7 +71,7 @@
         <p>Origen y campaña del enlace al iniciar el pago. Los ingresos son brutos, antes de comisiones y reembolsos.</p>
         <div class="scroll" id="campaigns"></div>
       </section>
-      <section><h2>Certificados y aportes</h2><div id="payments"></div>
+      <section><h2>Certificados y aportes</h2><div id="payments" class="totals"></div>
         <p>Solo pagos reales confirmados. La aceptación del servidor de correo no indica en qué carpeta terminó el mensaje.</p>
       </section>
       <footer>

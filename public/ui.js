@@ -344,6 +344,7 @@ async function api(action, data = {}) {
   if (location.protocol === "file:") return {};
   let res = await fetch(campaña.api + "?a=" + action, {
     method: "POST",
+    keepalive: action === "share" || action === "copy",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -376,7 +377,7 @@ async function support(origin) {
      <input id="shareUrl" aria-label="Enlace al juego" hidden readonly>
      <div id="community">
        <strong>El aporte es opcional</strong>
-       <p>Si desea contribuir, recibirá su certificado de fundador, un código con beneficios y una invitación al acceso anticipado.</p>
+       <p>Si desea contribuir en la colecta, recibirá su certificado de fundador, un código con beneficios y una invitación al acceso anticipado.</p>
      </div>
      <p id="amountTitle">Aporte en USD</p>
      <form><div class="amounts" role="group" aria-labelledby="amountTitle">` +
@@ -390,8 +391,11 @@ async function support(origin) {
   );
   const f = $("article form");
   const share = $("#shareGame"), result = $("#shareResult"), link = $("#shareUrl");
-  // Nunca compartir la referencia del certificado ni los parámetros de campaña.
-  link.value = "https://huma.lesinnovations.tech/";
+  // Usar una campaña común sin propagar el identificador, el recibo ni la campaña de origen.
+  link.value = "https://huma.lesinnovations.tech/?utm_source=compartido&utm_campaign=diablo_huma";
+  link.addEventListener("copy", () => {
+    if (link.selectionStart === 0 && link.selectionEnd === link.value.length) track("copy");
+  });
   if (!navigator.share) share.textContent = "Copiar enlace del juego";
   share.onclick = async () => {
     result.textContent = "";
@@ -400,6 +404,7 @@ async function support(origin) {
       try {
         await navigator.share({title: "Diablo Huma · Los tres soles",
           text: "¿Jugamos? Explora Ecuador en esta demo gratuita de Diablo Huma.", url: link.value});
+        track("share");
         return;
       } catch (error) {
         if (error.name === "AbortError") return;
@@ -407,6 +412,7 @@ async function support(origin) {
     }
     try {
       await navigator.clipboard.writeText(link.value);
+      track("copy");
       result.textContent = "Enlace copiado. ¡Muchas gracias!";
     } catch {
       link.hidden = false;

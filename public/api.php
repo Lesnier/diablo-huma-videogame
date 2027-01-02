@@ -62,7 +62,7 @@ if($a==='hook'){
 if($a==='status'){
     reply(['ready'=>(bool)$ready,'live'=>$live&&$ready]);
 }
-if(!in_array($a,['visit','play','win','retry','support','pay','certificate'],true))reply([],404);
+if(!in_array($a,['visit','play','win','retry','support','share','copy','pay','certificate'],true))reply([],404);
 $minute=intdiv(time(),60);
 $id=hash('sha256',($_SERVER['REMOTE_ADDR']??'').$minute.(in_array($a,['pay','certificate'],true)?$a:'v'));
 $db->exec('DELETE FROM throttle WHERE expires < '.time());

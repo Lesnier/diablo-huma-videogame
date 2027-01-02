@@ -44,8 +44,8 @@ a{color:inherit;text-decoration:none}
 #period{background:#e4eaf4;border-radius:14px;padding:4px;gap:2px}
 #period button{flex:1;white-space:nowrap}
 #period [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 2px 6px #132c5115}
-.numbers,.split,#ranking,#payments,#rates{display:grid;gap:16px}
-.numbers,#payments{grid-template-columns:repeat(4,minmax(0,1fr))}
+.numbers,.split,#ranking,.totals,#rates{display:grid;gap:16px}
+.numbers,.totals{grid-template-columns:repeat(4,minmax(0,1fr))}
 .split{grid-template-columns:1.45fr 1fr}
 section,.stat{background:white;border:1px solid var(--line);border-radius:18px;padding:22px;min-width:0;box-shadow:0 3px 6px #192b4c04}
 section{margin-top:18px;scroll-margin-top:12px}
@@ -57,7 +57,7 @@ section>p{margin:6px 0}
 .stat:last-child p{color:#ccdaf1}
 .stat:last-child .number{color:var(--gold)}
 .number{display:block;margin:9px 0;font-size:clamp(26px,3vw,36px);overflow-wrap:anywhere}
-.stat small,#payments small{display:block;font-size:13px;opacity:.85}
+.stat small,.totals small{display:block;font-size:13px;opacity:.85}
 .key span:before{background:var(--blue)}
 .key span+span:before{background:var(--teal)}
 #chart svg{display:block;width:100%;margin:16px 0}
@@ -83,13 +83,13 @@ td small{display:block;color:var(--muted)}
 .world h3{margin:0 0 7px;font-size:18px}
 .world p{font-size:13px}
 progress{display:block;width:100%;height:9px;margin:8px 0;accent-color:var(--teal)}
-#payments{margin:18px 0}
-#payments div{border-left:3px solid var(--gold);padding-left:12px}
-#payments .number{font-size:25px;margin:0 0 4px}
+.totals{margin:18px 0}
+.totals div{border-left:3px solid var(--gold);padding-left:12px}
+.totals .number{font-size:25px;margin:0 0 4px}
 footer{padding:24px 2px 34px}
 footer p{font-size:13px;margin-top:5px}
 @media(max-width:950px){
-  .numbers,#payments{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .numbers,.totals{grid-template-columns:repeat(2,minmax(0,1fr))}
   #ranking{grid-template-columns:1fr}
   .island{flex-basis:90px}
   .world div+div{flex:1}

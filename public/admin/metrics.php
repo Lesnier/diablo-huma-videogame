@@ -28,6 +28,13 @@ function metrics(PDO $db, string $range, int $now): array {
         count(CASE WHEN action='win' THEN 1 END) wins,
         count(DISTINCT CASE WHEN action='support' THEN visitor END) support";
     $total=$rows("SELECT $fields FROM activity WHERE day>=?",[$from])[0]+$funds;
+    // Solo cuentan partidas iniciadas desde el enlace marcado, no otras sesiones del mismo navegador.
+    $sharing=$rows("SELECT count(DISTINCT CASE WHEN action='share' THEN visitor END) shared,
+        count(DISTINCT CASE WHEN action='copy' THEN visitor END) copied,
+        count(DISTINCT CASE WHEN action='visit' THEN visitor END) arrivals,
+        count(DISTINCT CASE WHEN action='play' THEN visitor END) players
+        FROM activity WHERE day>=? AND (action IN ('share','copy') OR
+        (source='compartido' AND campaign='diablo_huma' AND action IN ('visit','play')))",[$from])[0];
     $total['today']=$rows("SELECT count(*) n FROM activity WHERE day=? AND action='visit'",[$today])[0]['n'];
     $total['recent']=$clock?$rows('SELECT count(DISTINCT visitor) n FROM activity WHERE recorded>=?',[$now-300])[0]['n']:0;
     $legacy=$clock?$rows('SELECT 1 FROM activity WHERE recorded IS NULL AND day>=? LIMIT 1',[$from]):[1];
@@ -81,5 +88,5 @@ function metrics(PDO $db, string $range, int $now): array {
         FROM activity WHERE day>=? UNION ALL SELECT $group,NULL,0,0,0,1,d.cents".$payment."
         ) GROUP BY source,campaign,unknown ORDER BY visits DESC,payments DESC LIMIT 100",[$from,$start]);
     return ['at'=>$now,'today'=>$today,'from'=>$from,'legacy'=>(bool)$legacy,'summary'=>$total,
-        'daily'=>$days,'worlds'=>$worlds,'campaigns'=>$campaigns,'supportOrigins'=>$origins];
+        'daily'=>$days,'worlds'=>$worlds,'campaigns'=>$campaigns,'supportOrigins'=>$origins,'sharing'=>$sharing];
 }

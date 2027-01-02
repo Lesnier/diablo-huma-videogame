@@ -45,4 +45,16 @@ $origins=array_column(metrics($db,'1',$now)['supportOrigins'],null,'origin');
 verify(count($origins)===2 && $origins['map']['visitors']===1 && $origins['map']['converted']===0);
 verify($origins['play']['visitors']===2 && $origins['play']['converted']===1);
 verify($origins['play']['initiated']===2 && $origins['map']['initiated']===0);
+verify(array_sum($data['sharing'])===0);
+$db->exec("INSERT INTO activity(day,action,visitor,source,campaign) VALUES
+    ('2027-01-01','share','a','meta','ec'),('2027-01-01','share','a','meta','ec'),
+    ('2027-01-01','copy','b','',''),('2027-01-01','copy','b','',''),
+    ('2027-01-01','visit','c','compartido','diablo_huma'),
+    ('2027-01-01','visit','c','compartido','diablo_huma'),
+    ('2027-01-01','play','c','compartido','diablo_huma'),
+    ('2027-01-01','play','c','compartido','diablo_huma'),
+    ('2027-01-01','visit','d','compartido','diablo_huma'),
+    ('2027-01-01','play','d','meta','ec'),('2026-12-30','share','z','','')");
+verify(metrics($db,'1',$now)['sharing']===['shared'=>1,'copied'=>1,'arrivals'=>2,'players'=>1]);
+verify(metrics($db,'7',$now)['sharing']['shared']===2);
 echo "OK métricas, hora de Quito, campañas y pagos reales\n";

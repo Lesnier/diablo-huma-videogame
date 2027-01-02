@@ -108,6 +108,12 @@ function render(data) {
       const {visitors=0,initiated=0,converted=0}=data.supportOrigins?.find(row=>row.origin===key) ?? {};
       return [label,fmt(visitors),fmt(initiated),fmt(converted),rate(converted,visitors)];
     }));
+  const sharing=data.sharing;
+  el("sharing").replaceChildren(
+    metric(fmt(sharing.shared),"Compartieron"),
+    metric(fmt(sharing.copied),"Copiaron el enlace"),
+    metric(fmt(sharing.arrivals),"Llegaron por el enlace"),
+    metric(fmt(sharing.players),"Jugaron desde el enlace"));
   const worlds=["Quilotoa","Pailón del Diablo","Cotopaxi"].map((name,i)=>({
     name,i,players:0,plays:0,wins:0,completions:0,...data.worlds.find(w=>w.world===i)
   })).sort((a,b)=>b.plays-a.plays);
@@ -152,7 +158,7 @@ function hidePanel() {
   el("dashboard").hidden=true;
   el("access").hidden=false;
   previous="";
-  for(const id of ["numbers","chart","daily","journey","origins","ranking","campaigns","payments","rates","updated"]) el(id).replaceChildren();
+  for(const id of ["numbers","chart","daily","journey","origins","sharing","ranking","campaigns","payments","rates","updated"]) el(id).replaceChildren();
 }
 async function refresh() {
   clearTimeout(timer);
